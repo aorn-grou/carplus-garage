@@ -143,6 +143,8 @@
       await new Promise((ok) => { navigator.serviceWorker.addEventListener("controllerchange", ok, { once: true }); setTimeout(ok, 3000); });
       if (!navigator.serviceWorker.controller) { location.reload(); return; }
     }
+    // Les données du garage ne doivent jamais être effacées par le navigateur, même si l'appareil manque de place
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then((ok) => console.log("[carplus] stockage permanent :", ok)); } catch (e) {}
     moteur.postMessage({ type: "demarrer" });
   }
   demarrer().catch((err) => etat("Erreur au démarrage", 0, String(err)));
