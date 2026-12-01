@@ -1,2 +1,2 @@
-{# Logo CAR SERVICE PLUS en texte (sans le dessin de voiture). Classe « logo-csp » #}
-<div class="logo-csp"><div class="l1"><span class="car">CAR</span></div><div class="l2"><span class="service">SERVICE</span> <span class="plus">PLUS</span></div><div class="l3">{{ p.slogan|default:"GARAGE" }}</div><div class="bandes"><i></i><i></i><i></i></div></div>
+{% load static %}{# Logo officiel CAR SERVICE PLUS (avec le dessin de la voiture), toujours sur fond noir #}
+<span class="logo-csp"><img src="{% static 'garage/logo_csp.png' %}" alt="CAR SERVICE PLUS — Garage" width="760" height="351"></span>

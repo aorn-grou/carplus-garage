@@ -4,7 +4,7 @@
 <meta name="csrf-token" content="{{ csrf_token }}">
 <meta name="theme-color" content="#15181d"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block titre %}Accueil{% endblock %} · {{ p.nom|default:'CAR SERVICE PLUS' }}</title>
-<link rel="icon" href="{% static 'garage/icone.svg' %}">
+<link rel="icon" type="image/png" href="{% static 'garage/icone512.png' %}"><link rel="apple-touch-icon" href="{% static 'garage/icone512.png' %}">
 <script>try{var t=localStorage.getItem("carplus-theme");if(t==="clair"||t==="sombre")document.documentElement.dataset.theme=t;}catch(e){}</script>
 <link rel="stylesheet" href="{% static 'garage/style.css' %}">
 <script src="{% static 'garage/htmx.min.js' %}" defer></script>

@@ -219,19 +219,13 @@ details summary{cursor:pointer}
 
 /* Logo CAR SERVICE PLUS (texte, sans dessin) */
 .logo-lien{display:block;text-decoration:none;padding:2px 8px 18px;border-radius:8px}
-.logo-csp{font-style:italic;font-weight:900;line-height:.95;letter-spacing:1px}
-.logo-csp .car{font-size:30px;color:#fff;text-shadow:2px 2px 0 var(--accent)}
-.logo-csp .service{font-size:17px;color:var(--rouge-marque)}
-.logo-csp .plus{font-size:17px;color:#fff}
-.logo-csp .l3{font-size:9px;letter-spacing:8px;color:#aeb6c4;font-style:normal;font-weight:600;margin-top:4px}
-.logo-csp .bandes{display:flex;gap:3px;margin-top:7px;width:170px}
-.logo-csp .bandes i{height:4px;flex:1;transform:skewX(-30deg)}
-.logo-csp .bandes i:nth-child(1){background:var(--bleu-clair)}.logo-csp .bandes i:nth-child(2){background:var(--bleu-fonce)}.logo-csp .bandes i:nth-child(3){background:var(--rouge-marque)}
+.logo-csp{display:block;line-height:0}
+.logo-csp img{display:block;width:100%;max-width:210px;height:auto}
 
 /* Connexion et premier démarrage */
 .connexion{min-height:100vh;display:grid;place-items:center;background:linear-gradient(160deg,#15181d,#1f3f99);padding:16px}
 .connexion .carte{width:min(400px,92vw)}
-.connexion .logo-csp{background:#15181d;padding:14px 16px;border-radius:10px;display:inline-block}
+.connexion .logo-csp{background:#000;padding:12px 16px;border-radius:10px;display:inline-block}.connexion .logo-csp img{max-width:260px}
 
 /* Tablette et téléphone */
 @media (max-width:900px){
