@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#15181d"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>{% block titre %}Accueil{% endblock %} · {{ p.nom|default:'CAR SERVICE PLUS' }}</title>
 <link rel="icon" type="image/png" href="{% static 'garage/icone512.png' %}"><link rel="apple-touch-icon" href="{% static 'garage/icone512.png' %}">
-<script>try{var t=localStorage.getItem("carplus-theme");if(t==="clair"||t==="sombre")document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>try{var t=localStorage.getItem("carplus-theme");if(t==="clair"||t==="sombre")document.documentElement.dataset.theme=t;}catch(e){}</script><style>html{background:#f2f4f7;color-scheme:light}html[data-theme="sombre"]{background:#0f1216;color-scheme:dark}@media (prefers-color-scheme:dark){html:not([data-theme="clair"]){background:#0f1216;color-scheme:dark}}</style>
 <link rel="stylesheet" href="{% static 'garage/style.css' %}">
 <script src="{% static 'garage/htmx.min.js' %}" defer></script>
 <script src="{% static 'garage/app.js' %}" defer></script>

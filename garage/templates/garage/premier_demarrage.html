@@ -1,5 +1,5 @@
 {% load static %}<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bienvenue · CAR PLUS</title><script>try{var t=localStorage.getItem("carplus-theme");if(t==="clair"||t==="sombre")document.documentElement.dataset.theme=t;}catch(e){}</script>
+<title>Bienvenue · CAR PLUS</title><script>try{var t=localStorage.getItem("carplus-theme");if(t==="clair"||t==="sombre")document.documentElement.dataset.theme=t;}catch(e){}</script><style>html{background:#f2f4f7;color-scheme:light}html[data-theme="sombre"]{background:#0f1216;color-scheme:dark}@media (prefers-color-scheme:dark){html:not([data-theme="clair"]){background:#0f1216;color-scheme:dark}}</style>
 <link rel="stylesheet" href="{% static 'garage/style.css' %}"><link rel="icon" type="image/png" href="{% static 'garage/icone512.png' %}"><link rel="apple-touch-icon" href="{% static 'garage/icone512.png' %}"></head>
 <body><button type="button" class="btn btn-installer installer-flottant" data-installer hidden title="Installer l'application sur cet appareil">Installer l'application</button><div class="connexion"><div class="carte" style="width:min(640px,94vw);margin:24px 0">
 <div style="margin-bottom:10px">{% include "garage/_logo.html" %}</div>
