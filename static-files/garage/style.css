@@ -333,3 +333,12 @@ h1{display:flex;align-items:center;gap:12px}
 .btn.btn-installer:hover{background:#c81824;border-color:#c81824}
 .btn.btn-installer[hidden]{display:none}
 .installer-flottant{position:fixed;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:50;box-shadow:0 6px 18px rgb(0 0 0/.35)}
+
+/* Voyant de synchronisation (application en ligne) */
+.voyant-sync{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--bord);background:var(--carte);color:var(--texte);border-radius:999px;padding:5px 11px;font:inherit;font-size:.82rem;cursor:pointer;white-space:nowrap}
+.voyant-sync[hidden]{display:none}
+.voyant-sync i{width:10px;height:10px;border-radius:50%;background:#9aa3b2;flex:none}
+.voyant-sync.ok i{background:#16a34a}.voyant-sync.attente i{background:#f59e0b}.voyant-sync.en_cours i{background:#1aa3f0;animation:pulse 1s infinite}
+.voyant-sync.hors_ligne i{background:#9aa3b2}.voyant-sync.alerte{border-color:#e5202e;color:#e5202e}.voyant-sync.alerte i{background:#e5202e}
+@keyframes pulse{50%{opacity:.35}}
+@media (max-width:900px){.voyant-sync span{display:none}}

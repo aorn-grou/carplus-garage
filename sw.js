@@ -1,6 +1,6 @@
 // Service worker : garde l'application dans l'appareil (marche sans Internet)
 // et transmet chaque page du logiciel (/app/...) au moteur qui tourne dans la coquille.
-const VERSION = "1.12.5-1796124310";
+const VERSION = "1.13-1796129788";
 const CACHE = "carplus-" + VERSION;
 const COQUILLE = ["./", "index.html", "coquille.js", "moteur.js", "manifest.webmanifest", "logo_csp.png", "icone512.png", "logiciel.zip",
   "pyodide/pyodide.js", "pyodide/pyodide.asm.js", "pyodide/pyodide.asm.wasm", "pyodide/python_stdlib.zip", "pyodide/pyodide-lock.json",
@@ -60,6 +60,7 @@ async function versLeMoteur(request, base) {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
+  if (url.pathname.includes("/api/")) return;                       // serveur de synchronisation : jamais en cache
   const base = new URL("./", self.registration.scope).pathname;     // ex. « / » ou « /carplus/ »
   const app = base + "app/";
   if (url.pathname.startsWith(app + "static/")) {                    // fichiers du design : servis directement

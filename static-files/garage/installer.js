@@ -28,3 +28,35 @@
   document.getElementById("fermer-install").addEventListener("click", function () { f.hidden = true; if (dernier) dernier.focus(); });
   f.addEventListener("click", function (ev) { if (ev.target === f) f.hidden = true; });
 })();
+
+// ---- Voyant de synchronisation entre appareils (application en ligne seulement)
+(function () {
+  var c = null;
+  try { c = window.parent !== window && window.parent.carplus; } catch (e) { c = null; }
+  var v = document.getElementById("voyant-sync");
+  if (!c || !v || !c.synchro) return;
+  function depuis(ms) {
+    var m = Math.round((Date.now() - ms) / 60000);
+    if (m < 1) return "à l'instant"; if (m < 60) return "il y a " + m + " min";
+    var h = Math.round(m / 60); if (h < 48) return "il y a " + h + " h";
+    return "il y a " + Math.round(h / 24) + " jours";
+  }
+  function maj() {
+    var s = c.synchro(), i = s.info || {}, att = i.attente || 0, dernier = i.dernier_ok;
+    if (!i.jeton) { v.hidden = true; return; }
+    v.hidden = false;
+    var classe = "ok", texte = "Synchronisé", titre = "Toutes les données sont partagées avec les autres appareils.";
+    if (s.etat === "en_cours") { classe = "en_cours"; texte = "Synchronisation…"; }
+    else if (att > 0) { classe = "attente"; texte = "En attente (" + att + ")"; titre = att + " modification(s) seront envoyées dès que possible."; }
+    if (s.etat === "hors_ligne" || s.etat === "erreur") { classe = att > 0 ? "attente" : "hors_ligne"; texte = (att > 0 ? "Hors ligne · " + att + " en attente" : "Hors ligne"); titre = "Pas d'Internet : vous pouvez continuer à travailler, tout sera envoyé au retour de la connexion."; }
+    if (s.etat === "refuse") { classe = "alerte"; texte = "Appareil non reconnu"; titre = s.erreur || ""; }
+    if (dernier && Date.now() - dernier > 48 * 3600 * 1000 && s.etat !== "ok") {
+      classe = "alerte"; texte = "Pas synchronisé depuis " + depuis(dernier).replace("il y a ", "");
+      titre = "Plus de 48 h sans synchronisation : connectez cet appareil à Internet dès que possible.";
+    }
+    v.className = "voyant-sync " + classe; v.querySelector("span").textContent = texte;
+    v.title = titre + (dernier ? " Dernière synchronisation : " + depuis(dernier) + "." : "");
+  }
+  maj(); setInterval(maj, 1500);
+  v.addEventListener("click", function () { c.synchroniser(); setTimeout(maj, 300); });
+})();

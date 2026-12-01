@@ -44,6 +44,10 @@ if not (os.path.exists(_marque) and open(_marque).read() == _empreinte and os.pa
 print("[carplus] migrate+initialiser", round((_t.time()-_t0)*1000), "ms")
 from django.core.handlers.wsgi import WSGIHandler
 _app = WSGIHandler()
+from django.conf import settings as _settings
+if _settings.SYNCHRO:
+    from garage import synchro as _synchro
+    _synchro.brancher()        # note chaque modification pour l'envoyer aux autres appareils
 
 def gerer(methode, chemin, requete, entetes, corps, cookies, hote, schema):
     environ = {
@@ -70,10 +74,92 @@ def gerer(methode, chemin, requete, entetes, corps, cookies, hote, schema):
     return int(etat["status"].split()[0]), [list(h) for h in etat["headers"]], sortie
 `);
   gerer = py.globals.get("gerer");
+  synchro = py.pyimport("garage.synchro");
   console.log("[carplus] temps : Django prêt", ms());
   await sauver();
   progres("Prêt", 100, ms());
-  postMessage({ type: "pret" });
+  postMessage({ type: "pret", synchro: JSON.parse(synchro.etat_json()) });
+  annoncer();
+  setInterval(() => synchroniser("minuteur"), 20000);
+  self.addEventListener("online", () => synchroniser("reseau"));
+  synchroniser("demarrage");
+}
+
+// ---------------------------------------------------------------- synchronisation avec les autres appareils
+const API = new URL("api/", self.location.href).href;
+let synchro = null, enCours = false, relancer = false, dernierEtat = "attente", derniereErreur = "", nbReussies = 0;
+function annoncer(etat, erreur) {
+  if (etat) dernierEtat = etat;
+  if (erreur !== undefined) derniereErreur = erreur;
+  try { postMessage({ type: "synchro", etat: dernierEtat, erreur: derniereErreur, reussies: nbReussies, info: JSON.parse(synchro.etat_json()) }); } catch (e) {}
+}
+let minuteurSync = null;
+function synchroniserBientot() { clearTimeout(minuteurSync); minuteurSync = setTimeout(() => synchroniser("modification"), 1200); }
+
+async function synchroniser(raison) {
+  if (!synchro) return;
+  if (enCours) { relancer = true; return; }
+  const e = JSON.parse(synchro.etat_json());
+  if (!e.jeton) { annoncer("non_inscrit"); return; }
+  if (self.navigator && navigator.onLine === false) { annoncer("hors_ligne"); return; }
+  enCours = true; annoncer("en_cours");
+  const h = { Authorization: "Bearer " + e.jeton };
+  try {
+    // 1. photos nouvelles
+    for (const chemin of JSON.parse(synchro.fichiers_a_envoyer_json())) {
+      const b = synchro.lire_fichier(chemin);
+      if (b) {
+        const octets = b.toJs(); b.destroy();
+        const r = await fetch(API + "fichier?chemin=" + encodeURIComponent(chemin), { method: "PUT", headers: h, body: octets });
+        if (!r.ok) throw new Error("photo " + r.status);
+      }
+      synchro.fichier_envoye(chemin);
+    }
+    // 2. envoyer / recevoir, par paquets
+    let depuis = e.depuis || 0;
+    for (let tour = 0; tour < 100; tour++) {
+      const envoi = synchro.preparer(200);
+      const r = await fetch(API + "synchro", { method: "POST", headers: { ...h, "Content-Type": "application/json" }, body: '{"depuis":' + depuis + ',"lignes":' + envoi + "}" });
+      if (r.status === 401) {          // le serveur ne connaît plus cet appareil : il faudra le relier à nouveau au garage
+        synchro.ecrire_etat_json(JSON.stringify({ jeton: null }));
+        annoncer("non_inscrit", "Appareil non reconnu par le serveur");
+        postMessage({ type: "desinscrit" });
+        return;
+      }
+      if (!r.ok) throw new Error("serveur " + r.status);
+      const texte = await r.text();
+      synchro.envoyes(envoi);
+      const rep = JSON.parse(synchro.appliquer_reponse(texte));
+      for (const chemin of rep.manquants) {
+        const f = await fetch(API + "fichier?chemin=" + encodeURIComponent(chemin), { headers: h });
+        if (f.ok) synchro.ecrire_fichier(chemin, new Uint8Array(await f.arrayBuffer()));
+      }
+      depuis = rep.seq;
+      synchro.ecrire_etat_json(JSON.stringify({ depuis, dernier_ok: Date.now() }));
+      if (!rep.encore && synchro.nb_en_attente() === 0) break;
+    }
+    await sauver();
+    nbReussies++;
+    annoncer("ok", "");
+  } catch (err) {
+    annoncer(navigator.onLine === false ? "hors_ligne" : "erreur", String(err && err.message || err));
+  } finally {
+    enCours = false;
+    if (relancer) { relancer = false; synchroniserBientot(); }
+  }
+}
+
+async function inscrire(m) {
+  // Créer le garage (premier appareil) ou rejoindre le garage avec son code
+  const r = await fetch(API + (m.mode === "creer" ? "garage/creer" : "garage/rejoindre"), {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: m.code, nom_appareil: m.nom, nom_garage: "CAR SERVICE PLUS" }) });
+  const rep = await r.json().catch(() => ({ erreur: "Réponse illisible du serveur" }));
+  if (!r.ok) throw new Error(rep.erreur || ("Erreur " + r.status));
+  synchro.inscrire(rep.appareil, rep.jeton, rep.code || String(m.code || "").toUpperCase(), m.mode);
+  await sauver();
+  await synchroniser("inscription");
+  return { ok: true, info: JSON.parse(synchro.etat_json()) };
 }
 
 let sauvegardeEnCours = null;
@@ -89,6 +175,12 @@ onmessage = async (e) => {
     try { await demarrer(); } catch (err) { postMessage({ type: "erreur", texte: String(err && err.message || err) }); }
     return;
   }
+  if (m.type === "inscrire") {
+    try { postMessage({ type: "inscription", id: m.id, ...(await inscrire(m)) }); }
+    catch (err) { postMessage({ type: "inscription", id: m.id, ok: false, erreur: String(err && err.message || err) }); }
+    return;
+  }
+  if (m.type === "synchroniser") { synchroniser("demande"); return; }
   if (m.type === "requete") {
     const r = m.requete, t = performance.now();
     try {
@@ -99,7 +191,7 @@ onmessage = async (e) => {
       const cookies = headers.filter((h) => h[0].toLowerCase() === "set-cookie").map((h) => h[1]);
       const autres = headers.filter((h) => h[0].toLowerCase() !== "set-cookie");
       autres.push(["X-Carplus-Ms", String(Math.round(performance.now() - t))]);
-      if (r.methode !== "GET") await sauver();
+      if (r.methode !== "GET") { await sauver(); synchroniserBientot(); }
       postMessage({ type: "reponse", id: m.id, status, entetes: autres, cookies, corps: octets.buffer }, [octets.buffer]);
     } catch (err) {
       const txt = new TextEncoder().encode("<h1>Erreur</h1><pre>" + String(err && err.message || err) + "</pre>");

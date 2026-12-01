@@ -16,7 +16,10 @@
   let propositionInstall = null, installee = false;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); propositionInstall = e; });
   window.addEventListener("appinstalled", () => { installee = true; propositionInstall = null; });
+  let etatSynchro = { etat: "attente", info: {} };
   window.carplus = {
+    synchro() { return etatSynchro; },
+    synchroniser() { moteur.postMessage({ type: "synchroniser" }); },
     etat() {
       const ua = navigator.userAgent;
       if (installee || matchMedia("(display-mode: standalone)").matches || navigator.standalone) return "installee";
@@ -83,12 +86,16 @@
       etat("Prêt", 100, `Démarré en ${((performance.now() - t0) / 1000).toFixed(1)} s`);
       console.log("[carplus] moteur prêt en", ((performance.now() - t0) / 1000).toFixed(1), "s");
       attente.forEach((f) => f()); attente = [];
-      $("app").src = "app/";
-      $("app").addEventListener("load", () => {
-        $("app").style.display = "block"; $("attente").classList.add("fini");
-        setTimeout(() => { $("attente").style.display = "none"; }, 260);
-      }, { once: true });
-    } else if (m.type === "reponse") {
+      if (!m.synchro || !m.synchro.jeton) { configurerAppareil(); return; }   // appareil pas encore relié au garage
+      ouvrirLogiciel();
+    } else if (m.type === "synchro") {
+      etatSynchro = { etat: m.etat, erreur: m.erreur, reussies: m.reussies || 0, info: m.info || {} };
+    } else if (m.type === "desinscrit") {
+      configurerAppareil();
+    } else if (m.type === "inscription") {
+      const r = rappels["i" + m.id]; delete rappels["i" + m.id]; r && r(m);
+    }
+    else if (m.type === "reponse") {
       const r = rappels[m.id]; delete rappels[m.id];
       if (m.cookies && m.cookies.length) ecrireCookies(m.cookies);
       r && r(m);
@@ -97,6 +104,48 @@
       console.error("[carplus]", m.texte);
     }
   };
+
+  function ouvrirLogiciel() {
+    $("config").hidden = true;
+    $("app").src = "app/";
+    $("app").addEventListener("load", () => {
+        $("app").style.display = "block"; $("attente").classList.add("fini");
+        setTimeout(() => { $("attente").style.display = "none"; }, 260);
+      }, { once: true });
+  }
+
+  // ---- Premier lancement sur cet appareil : créer le garage ou le rejoindre avec le code du garage
+  async function configurerAppareil() {
+    $("attente").style.display = "none";
+    const c = $("config"); c.hidden = false;
+    const msg = (t, err) => { $("cfg-msg").textContent = t; $("cfg-msg").className = err ? "msg err" : "msg"; };
+    let garageExiste = null;
+    try {
+      const r = await fetch("api/etat", { cache: "no-store" });
+      garageExiste = (await r.json()).garage;
+      $("cfg-hors").hidden = true;
+    } catch (e) { $("cfg-hors").hidden = false; }
+    $("bloc-creer").hidden = garageExiste !== false;
+    $("bloc-rejoindre").hidden = garageExiste === false;
+    $("cfg-reessayer").onclick = () => configurerAppareil();
+    const nomAppareil = () => ($("cfg-nom").value.trim() || (/Android|iPhone|iPad/.test(navigator.userAgent) ? "Tablette / téléphone" : "Ordinateur"));
+    const envoyer = (mode) => new Promise((ok) => {
+      const id = ++n; rappels["i" + id] = ok;
+      moteur.postMessage({ type: "inscrire", id, mode, code: $("cfg-code").value, nom: nomAppareil() });
+    });
+    const agir = async (mode, bouton) => {
+      bouton.disabled = true; msg(mode === "creer" ? "Création du garage…" : "Connexion au garage et récupération des données…");
+      const r = await envoyer(mode);
+      bouton.disabled = false;
+      if (!r.ok) { msg(r.erreur, true); return; }
+      msg("C'est fait !"); ouvrirLogiciel();
+    };
+    $("cfg-creer").onclick = (e) => agir("creer", e.currentTarget);
+    $("cfg-rejoindre").onclick = (e) => {
+      if ($("cfg-code").value.replace(/[^A-Za-z0-9]/g, "").length < 8) { msg("Tapez le code du garage (8 caractères, ex. 7H4C-5UHF).", true); return; }
+      agir("rejoindre", e.currentTarget);
+    };
+  }
 
   // Demande venant du service worker (une page, un formulaire, un clic HTMX…)
   navigator.serviceWorker.addEventListener("message", (e) => {
