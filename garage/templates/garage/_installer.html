@@ -1,0 +1,6 @@
+{% load static carplus %}{# Bouton « Installer » : visible seulement dans l'application en ligne, pas encore installée #}
+<div class="fenetre-install" id="fenetre-install" hidden role="dialog" aria-modal="true" aria-labelledby="titre-install"><div class="carte">
+<h2 id="titre-install">Installer l'application CAR SERVICE PLUS</h2><div id="texte-install"></div>
+<p class="small muted">Une fois installée, l'icône du garage apparaît sur l'écran d'accueil ou le bureau, et le logiciel s'ouvre comme une application, même sans Internet.</p>
+<button type="button" class="btn prim" id="fermer-install">J'ai compris</button></div></div>
+<script src="{% static 'garage/installer.js' %}" defer></script>

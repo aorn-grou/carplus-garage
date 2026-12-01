@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")"
 SRC=/root/carplus
-rm -rf build build.zip public/app.zip public/logiciel.zip public/static-files && mkdir -p build
+rm -rf build build.zip public/app.zip public/wheels public/logiciel.zip public/static-files && mkdir -p build
 cp -r $SRC/config $SRC/garage $SRC/manage.py $SRC/VERSION build/
 find build -name __pycache__ -prune -exec rm -rf {} +
 (cd build && python3 -c "
@@ -21,6 +21,8 @@ from django.core.management import call_command
 settings.STATIC_ROOT='/root/navigateur/public/static-files'
 call_command('collectstatic',interactive=False,verbosity=0)")
 (cd /root/precompil && node precompiler.mjs)       # Django + logiciel précompilés → public/logiciel.zip
+# Pour les appareils qui ont encore la toute première version : ils peuvent démarrer une dernière fois avant de se mettre à jour
+cp build.zip public/app.zip && rm -rf public/wheels && cp -r wheels public/wheels
 VERSION=$(cat $SRC/VERSION)
 sed -i "s/^const VERSION = .*/const VERSION = \"$VERSION-$(date +%s)\";/" public/sw.js
 du -sh public/logiciel.zip public/static-files
