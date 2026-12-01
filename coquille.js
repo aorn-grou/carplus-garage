@@ -4,6 +4,30 @@
   const $ = (id) => document.getElementById(id);
   const etat = (t, pc, d) => { $("etat").textContent = t; if (pc != null) $("prog").style.width = pc + "%"; $("detail").textContent = d || ""; };
   const t0 = performance.now();
+
+  // ---- Installation de l'application (icône sur le bureau / l'écran d'accueil)
+  let propositionInstall = null, installee = false;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); propositionInstall = e; });
+  window.addEventListener("appinstalled", () => { installee = true; propositionInstall = null; });
+  window.carplus = {
+    etat() {
+      const ua = navigator.userAgent;
+      if (installee || matchMedia("(display-mode: standalone)").matches || navigator.standalone) return "installee";
+      if (propositionInstall) return "pret";
+      if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "ios";
+      if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua)) return "mac";
+      if (/Android/.test(ua)) return "android";
+      return "pc";
+    },
+    async installer() {
+      if (!propositionInstall) return "indisponible";
+      propositionInstall.prompt();
+      const choix = await propositionInstall.userChoice;
+      if (choix.outcome === "accepted") installee = true;
+      propositionInstall = null;
+      return choix.outcome;
+    },
+  };
   const moteur = new Worker("moteur.js");
   let pret = false, attente = [], n = 0, rappels = {};
 

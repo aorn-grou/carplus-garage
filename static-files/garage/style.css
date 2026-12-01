@@ -321,3 +321,9 @@ h1{display:flex;align-items:center;gap:12px}
 .barre-retour{margin:-6px 0 12px}
 .btn.retour .ic{color:var(--t-bleu)}
 .btn.retour:hover .ic{transform:translateX(-3px)}
+
+/* Bouton « Installer l'application » (version en ligne uniquement) */
+.side a.nav.installer-app{border:1px dashed color-mix(in srgb,#e5202e 60%,transparent);background:color-mix(in srgb,#e5202e 14%,transparent);color:#fff;font-weight:600}
+.side a.nav.installer-app[hidden]{display:none}
+.fenetre-install{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgb(0 0 0 / .55);padding:16px}
+.fenetre-install[hidden]{display:none}.fenetre-install .carte{max-width:520px;width:100%}.fenetre-install ol{padding-left:20px;line-height:1.7}
