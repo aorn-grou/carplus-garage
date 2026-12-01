@@ -1,6 +1,6 @@
 // Service worker : garde l'application dans l'appareil (marche sans Internet)
 // et transmet chaque page du logiciel (/app/...) au moteur qui tourne dans la coquille.
-const VERSION = "1.12-1796111535";
+const VERSION = "1.12.1-1796113848";
 const CACHE = "carplus-" + VERSION;
 const COQUILLE = ["./", "index.html", "coquille.js", "moteur.js", "manifest.webmanifest", "logo_csp.png", "icone512.png", "app.zip",
   "pyodide/pyodide.js", "pyodide/pyodide.asm.js", "pyodide/pyodide.asm.wasm", "pyodide/python_stdlib.zip", "pyodide/pyodide-lock.json",
@@ -55,5 +55,23 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (url.pathname.startsWith(app)) { e.respondWith(versLeMoteur(e.request, app)); return; }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
+  const nom = url.pathname.slice(base.length);
+  if (["", "index.html", "coquille.js", "moteur.js", "app.zip", "manifest.webmanifest"].includes(nom)) {
+    e.respondWith(reseauPuisCache(e.request));     // le logiciel : toujours la dernière version s'il y a Internet
+    return;
+  }
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));   // Python, bibliothèques : ne changent pas
 });
+
+async function reseauPuisCache(request) {
+  try {
+    const controle = new AbortController();
+    const minuterie = setTimeout(() => controle.abort(), 6000);       // connexion trop lente : on prend la copie de l'appareil
+    const rep = await fetch(request, { cache: "no-cache", signal: controle.signal });
+    clearTimeout(minuterie);
+    if (rep.ok) { const copie = rep.clone(); caches.open(CACHE).then((c) => c.put(request, copie)); return rep; }
+    throw new Error(rep.status);
+  } catch (err) {
+    return (await caches.match(request, { ignoreSearch: true })) || Response.error();
+  }
+}

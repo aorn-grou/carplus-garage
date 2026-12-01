@@ -15,7 +15,7 @@ async function demarrer() {
   await py.loadPackage(PAQUETS_PYODIDE);
   await py.loadPackage(ROUES.map((r) => new URL(r, location.href).href));
   progres("Chargement du logiciel…", 60, ms());
-  const zip = await (await fetch("app.zip", { cache: "no-cache" })).arrayBuffer();
+  const zip = await (await fetch("app.zip")).arrayBuffer();     // le service worker donne la dernière version (ou la copie hors ligne)
   py.FS.mkdirTree("/app/donnees");
   py.unpackArchive(zip, "zip", { extractDir: "/app" });
   py.FS.mount(py.FS.filesystems.IDBFS, {}, "/app/donnees");      // données gardées dans l'appareil
