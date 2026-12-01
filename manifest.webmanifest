@@ -1,0 +1,3 @@
+{"name":"CAR SERVICE PLUS — Garage","short_name":"CAR SERVICE PLUS","start_url":"./","scope":"./","display":"standalone",
+ "background_color":"#000000","theme_color":"#000000","lang":"fr",
+ "icons":[{"src":"icone512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"icone512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

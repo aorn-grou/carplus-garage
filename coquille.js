@@ -1,0 +1,66 @@
+// Coquille de l'application : fait tourner le logiciel (Python/Django) dans un Web Worker,
+// et le service worker lui transmet chaque page demandée par l'iframe.
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const etat = (t, pc, d) => { $("etat").textContent = t; if (pc != null) $("prog").style.width = pc + "%"; $("detail").textContent = d || ""; };
+  const t0 = performance.now();
+  const moteur = new Worker("moteur.js");
+  let pret = false, attente = [], n = 0, rappels = {};
+
+  function lireCookies() { return document.cookie; }
+  function ecrireCookies(liste) {
+    for (const c of liste) {
+      // on garde nom=valeur ; path et max-age ; pas de HttpOnly (impossible ici, l'appareil est privé)
+      const parts = c.split(";").map((s) => s.trim());
+      const garder = parts.filter((p, i) => i === 0 || /^(path|max-age|expires|samesite)=/i.test(p));
+      document.cookie = garder.join("; ");
+    }
+  }
+
+  moteur.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === "progres") etat(m.texte, m.pc, m.detail);
+    else if (m.type === "pret") {
+      pret = true;
+      etat("Prêt", 100, `Démarré en ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+      console.log("[carplus] moteur prêt en", ((performance.now() - t0) / 1000).toFixed(1), "s");
+      attente.forEach((f) => f()); attente = [];
+      $("app").src = "app/";
+      $("app").addEventListener("load", () => { $("attente").style.display = "none"; $("app").style.display = "block"; }, { once: true });
+    } else if (m.type === "reponse") {
+      const r = rappels[m.id]; delete rappels[m.id];
+      if (m.cookies && m.cookies.length) ecrireCookies(m.cookies);
+      r && r(m);
+    } else if (m.type === "erreur") {
+      etat("Le logiciel n'a pas pu démarrer", 0, m.texte);
+      console.error("[carplus]", m.texte);
+    }
+  };
+
+  // Demande venant du service worker (une page, un formulaire, un clic HTMX…)
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (!e.data || e.data.type !== "requete") return;
+    const port = e.ports[0];
+    const envoyer = () => {
+      const id = ++n;
+      rappels[id] = (rep) => port.postMessage(rep, rep.corps ? [rep.corps] : []);
+      const req = e.data.requete;
+      req.cookies = lireCookies();
+      moteur.postMessage({ type: "requete", id, requete: req }, req.corps ? [req.corps] : []);
+    };
+    pret ? envoyer() : attente.push(envoyer);
+  });
+
+  async function demarrer() {
+    if (!("serviceWorker" in navigator)) { etat("Navigateur trop ancien", 0, "Utilisez Chrome à jour."); return; }
+    etat("Préparation…", 3);
+    await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {          // première visite : la page doit être contrôlée par le service worker
+      await new Promise((ok) => { navigator.serviceWorker.addEventListener("controllerchange", ok, { once: true }); setTimeout(ok, 3000); });
+      if (!navigator.serviceWorker.controller) { location.reload(); return; }
+    }
+    moteur.postMessage({ type: "demarrer" });
+  }
+  demarrer().catch((err) => etat("Erreur au démarrage", 0, String(err)));
+})();

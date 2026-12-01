@@ -1,0 +1,59 @@
+// Service worker : garde l'application dans l'appareil (marche sans Internet)
+// et transmet chaque page du logiciel (/app/...) au moteur qui tourne dans la coquille.
+const VERSION = "1.12-1796111535";
+const CACHE = "carplus-" + VERSION;
+const COQUILLE = ["./", "index.html", "coquille.js", "moteur.js", "manifest.webmanifest", "logo_csp.png", "icone512.png", "app.zip",
+  "pyodide/pyodide.js", "pyodide/pyodide.asm.js", "pyodide/pyodide.asm.wasm", "pyodide/python_stdlib.zip", "pyodide/pyodide-lock.json",
+  "pyodide/openssl-1.1.1w.zip", "pyodide/hashlib-1.0.0-cp312-cp312-pyodide_2024_0_wasm32.whl", "pyodide/sqlite3-1.0.0-cp312-cp312-pyodide_2024_0_wasm32.whl", "pyodide/pillow-10.2.0-cp312-cp312-pyodide_2024_0_wasm32.whl",
+  "pyodide/tzdata-2024.1-py2.py3-none-any.whl", "wheels/django-5.2.19-py3-none-any.whl", "wheels/asgiref-3.13.0-py3-none-any.whl",
+  "wheels/sqlparse-0.6.1-py3-none-any.whl", "wheels/whitenoise-6.12.0-py3-none-any.whl"];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(COQUILLE)).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("carplus-") && k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+async function coquille() {
+  const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  return fenetres.find((c) => !new URL(c.url).pathname.includes("/app/"));
+}
+
+async function versLeMoteur(request, base) {
+  const url = new URL(request.url);
+  const chemin = url.pathname.slice(base.length - 1);          // « /app/clients/ » → « /clients/ »
+  const corps = ["GET", "HEAD"].includes(request.method) ? null : await request.arrayBuffer();
+  const entetes = [];
+  request.headers.forEach((v, k) => entetes.push([k, v]));
+  const c = await coquille();
+  if (!c) return new Response("Ouvrez l'application depuis son icône.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  const rep = await new Promise((ok) => {
+    const canal = new MessageChannel();
+    canal.port1.onmessage = (e) => ok(e.data);
+    c.postMessage({ type: "requete", requete: { methode: request.method, chemin, requete: url.search.slice(1), entetes, corps, hote: url.host, schema: url.protocol.replace(":", "") } },
+      [canal.port2].concat(corps ? [corps] : []));
+  });
+  const h = new Headers();
+  for (const [k, v] of rep.entetes) {
+    if (k.toLowerCase() === "location") h.set(k, new URL(v, url).href);
+    else h.append(k, v);
+  }
+  if (rep.status >= 300 && rep.status < 400 && h.get("location")) return Response.redirect(h.get("location"), rep.status === 301 ? 301 : 302);
+  return new Response([204, 304].includes(rep.status) ? null : rep.corps, { status: rep.status, headers: h });
+}
+
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  if (url.origin !== location.origin) return;
+  const base = new URL("./", self.registration.scope).pathname;     // ex. « / » ou « /carplus/ »
+  const app = base + "app/";
+  if (url.pathname.startsWith(app + "static/")) {                    // fichiers du design : servis directement
+    const f = base + "static-files/" + url.pathname.slice((app + "static/").length);
+    e.respondWith(caches.match(f).then((r) => r || fetch(f).then((rep) => { const copie = rep.clone(); caches.open(CACHE).then((c) => c.put(f, copie)); return rep; })));
+    return;
+  }
+  if (url.pathname.startsWith(app)) { e.respondWith(versLeMoteur(e.request, app)); return; }
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
+});
