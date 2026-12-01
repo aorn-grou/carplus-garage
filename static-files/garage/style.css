@@ -331,3 +331,6 @@ h1{display:flex;align-items:center;gap:12px}
 /* Passage d'une page à l'autre en douceur (Chrome, Edge) : l'ancienne page reste affichée jusqu'à ce que la nouvelle soit prête */
 @view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }   /* changement net, sans fondu ni page blanche */
+.btn.btn-installer{background:#e5202e;border-color:#e5202e;color:#fff;font-weight:600;white-space:nowrap}
+.btn.btn-installer:hover{background:#c81824;border-color:#c81824}
+.btn.btn-installer[hidden]{display:none}
