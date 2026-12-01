@@ -4,7 +4,11 @@
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
-/app.zip
+/coquille.js
+  Cache-Control: no-cache
+/moteur.js
+  Cache-Control: no-cache
+/logiciel.zip
   Cache-Control: no-cache
 /*.wasm
   Content-Type: application/wasm

@@ -4,34 +4,44 @@ let py = null, gerer = null;
 const progres = (texte, pc, detail) => postMessage({ type: "progres", texte, pc, detail });
 
 const PAQUETS_PYODIDE = ["hashlib", "sqlite3", "pillow", "tzdata"];      // fournis avec Pyodide
-const ROUES = ["wheels/django-5.2.19-py3-none-any.whl", "wheels/asgiref-3.13.0-py3-none-any.whl",
-  "wheels/sqlparse-0.6.1-py3-none-any.whl", "wheels/whitenoise-6.12.0-py3-none-any.whl"];
 
 async function demarrer() {
   const t = performance.now(), ms = () => Math.round(performance.now() - t) + " ms";
   progres("Chargement de Python…", 10);
   py = await loadPyodide({ indexURL: "pyodide/" });
+  console.log("[carplus] temps : Python", ms());
   progres("Chargement des bibliothèques…", 35, ms());
+  const telechargement = fetch("logiciel.zip").then((r) => r.arrayBuffer());   // Django + logiciel précompilés (dernière version, ou copie hors ligne)
   await py.loadPackage(PAQUETS_PYODIDE);
-  await py.loadPackage(ROUES.map((r) => new URL(r, location.href).href));
+  console.log("[carplus] temps : bibliothèques", ms());
   progres("Chargement du logiciel…", 60, ms());
-  const zip = await (await fetch("app.zip")).arrayBuffer();     // le service worker donne la dernière version (ou la copie hors ligne)
   py.FS.mkdirTree("/app/donnees");
-  py.unpackArchive(zip, "zip", { extractDir: "/app" });
+  py.unpackArchive(await telechargement, "zip", { extractDir: "/" });
   py.FS.mount(py.FS.filesystems.IDBFS, {}, "/app/donnees");      // données gardées dans l'appareil
   await new Promise((ok, ko) => py.FS.syncfs(true, (e) => (e ? ko(e) : ok())));
   progres("Ouverture de la base de données…", 75, ms());
+  console.log("[carplus] temps : fichiers prêts", ms());
   py.runPython(`
 import os, sys, io
 sys.path.insert(0, "/app")
 os.chdir("/app")
 os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings_navigateur"
 os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"   # un seul utilisateur à la fois dans l'appareil
+import time as _t
+_t0 = _t.time()
 import django
 django.setup()
+print("[carplus] django.setup", round((_t.time()-_t0)*1000), "ms")
 from django.core.management import call_command
-call_command("migrate", interactive=False, verbosity=0)
-call_command("initialiser", verbosity=0)
+# La base n'est vérifiée que si le logiciel a changé (nouvelle version) : démarrage plus rapide
+import glob, hashlib
+_empreinte = hashlib.sha1("|".join(sorted(glob.glob("/app/garage/migrations/*.py*") + glob.glob("/lib/python3.12/site-packages/django/contrib/*/migrations/*.py*"))).encode() + open("/app/VERSION", "rb").read()).hexdigest()
+_marque = "/app/donnees/.base_a_jour"
+if not (os.path.exists(_marque) and open(_marque).read() == _empreinte and os.path.exists("/app/donnees/carplus.sqlite3")):
+    call_command("migrate", interactive=False, verbosity=0)
+    call_command("initialiser", verbosity=0)
+    open(_marque, "w").write(_empreinte)
+print("[carplus] migrate+initialiser", round((_t.time()-_t0)*1000), "ms")
 from django.core.handlers.wsgi import WSGIHandler
 _app = WSGIHandler()
 
@@ -60,6 +70,7 @@ def gerer(methode, chemin, requete, entetes, corps, cookies, hote, schema):
     return int(etat["status"].split()[0]), [list(h) for h in etat["headers"]], sortie
 `);
   gerer = py.globals.get("gerer");
+  console.log("[carplus] temps : Django prêt", ms());
   await sauver();
   progres("Prêt", 100, ms());
   postMessage({ type: "pret" });

@@ -327,3 +327,8 @@ h1{display:flex;align-items:center;gap:12px}
 .side a.nav.installer-app[hidden]{display:none}
 .fenetre-install{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgb(0 0 0 / .55);padding:16px}
 .fenetre-install[hidden]{display:none}.fenetre-install .carte{max-width:520px;width:100%}.fenetre-install ol{padding-left:20px;line-height:1.7}
+
+/* Passage d'une page à l'autre en douceur (Chrome, Edge) : l'ancienne page reste affichée jusqu'à ce que la nouvelle soit prête */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .12s; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }

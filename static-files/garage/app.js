@@ -123,6 +123,10 @@ window.copierMessage = function (el) {
   try { c = window.parent !== window && window.parent.carplus; } catch (e) { c = null; }
   var b = document.getElementById("installer-app");
   if (!c || !b) return;
+  // F5 / Ctrl+R dans l'application : recharge seulement cette page (instantané)
+  document.addEventListener("keydown", function (e) {
+    if ((e.key === "F5" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r")) && !e.shiftKey) { e.preventDefault(); location.reload(); }
+  });
   var f = document.getElementById("fenetre-install"), t = document.getElementById("texte-install");
   function maj() { b.hidden = c.etat() === "installee"; }
   maj(); setInterval(maj, 2000);
