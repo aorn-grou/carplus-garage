@@ -52,3 +52,18 @@ def est_montant(champ):
 def icone(nom, classe=""):
     """Icône du jeu Lucide (embarqué) : {% icone "car" %}."""
     return format_html('<svg class="ic {}" aria-hidden="true" focusable="false"><use href="#i-{}"></use></svg>', classe, nom)
+
+
+_LOGO = None
+
+
+@register.simple_tag
+def logo_inline():
+    """Logo intégré dans la page (s'affiche instantanément, sans clignotement entre les pages)."""
+    global _LOGO
+    if _LOGO is None:
+        import base64
+        from pathlib import Path
+        f = Path(__file__).resolve().parent.parent / "static" / "garage" / "logo_csp_420.webp"
+        _LOGO = "data:image/webp;base64," + base64.b64encode(f.read_bytes()).decode()
+    return _LOGO

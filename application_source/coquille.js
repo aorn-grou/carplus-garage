@@ -1,8 +1,15 @@
 // Coquille de l'application : fait tourner le logiciel (Python/Django) dans un Web Worker,
 // et le service worker lui transmet chaque page demandée par l'iframe.
 (function () {
+  // Jamais la coquille dans le cadre du logiciel : on renvoie le cadre vers le logiciel
+  if (window.top !== window) { location.replace(new URL("app" + location.pathname + location.search, location.origin)); return; }
   const $ = (id) => document.getElementById(id);
-  const etat = (t, pc, d) => { $("etat").textContent = t; if (pc != null) $("prog").style.width = pc + "%"; $("detail").textContent = d || ""; };
+  const SIMPLE = (t) => (/^(Téléchargement|Le logiciel n|Navigateur|Erreur)/.test(t) ? t : "Ouverture…");
+  const etat = (t, pc, d) => {
+    $("etat").textContent = SIMPLE(t); if (pc != null) $("prog").style.width = pc + "%";
+    $("detail").textContent = d || ""; $("detail").hidden = !/^(Téléchargement|Le logiciel n|Navigateur|Erreur)/.test(t);
+    if (d) console.log("[carplus]", t, d);
+  };
   const t0 = performance.now();
 
   // ---- Installation de l'application (icône sur le bureau / l'écran d'accueil)
@@ -50,7 +57,10 @@
       console.log("[carplus] moteur prêt en", ((performance.now() - t0) / 1000).toFixed(1), "s");
       attente.forEach((f) => f()); attente = [];
       $("app").src = "app/";
-      $("app").addEventListener("load", () => { $("attente").style.display = "none"; $("app").style.display = "block"; }, { once: true });
+      $("app").addEventListener("load", () => {
+        $("app").style.display = "block"; $("attente").classList.add("fini");
+        setTimeout(() => { $("attente").style.display = "none"; }, 260);
+      }, { once: true });
     } else if (m.type === "reponse") {
       const r = rappels[m.id]; delete rappels[m.id];
       if (m.cookies && m.cookies.length) ecrireCookies(m.cookies);
@@ -73,6 +83,12 @@
       moteur.postMessage({ type: "requete", id, requete: req }, req.corps ? [req.corps] : []);
     };
     pret ? envoyer() : attente.push(envoyer);
+  });
+
+  // F5 / Ctrl+R : on recharge seulement la page affichée (instantané), sans redémarrer tout le logiciel
+  window.carplusRecharger = () => { try { $("app").contentWindow.location.reload(); } catch (e) { location.reload(); } };
+  document.addEventListener("keydown", (e) => {
+    if (pret && (e.key === "F5" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r")) && !e.shiftKey) { e.preventDefault(); window.carplusRecharger(); }
   });
 
   async function demarrer() {

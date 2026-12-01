@@ -1,2 +1,2 @@
-{% load static %}{# Logo officiel CAR SERVICE PLUS (avec le dessin de la voiture), toujours sur fond noir #}
-<span class="logo-csp"><img src="{% static 'garage/logo_csp.png' %}" alt="CAR SERVICE PLUS — Garage" width="760" height="351"></span>
+{% load static carplus %}{# Logo officiel CAR SERVICE PLUS (avec le dessin de la voiture), toujours sur fond noir #}
+<span class="logo-csp">{% if hd %}<img src="{% static 'garage/logo_csp.png' %}" alt="CAR SERVICE PLUS — Garage" width="760" height="351">{% else %}<img src="{% logo_inline %}" alt="CAR SERVICE PLUS — Garage" width="420" height="194" decoding="sync">{% endif %}</span>

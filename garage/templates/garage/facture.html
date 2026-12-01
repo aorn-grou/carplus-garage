@@ -33,7 +33,7 @@ tr.total td{font-weight:800;border-top:2px solid #15181d}
 @media print{.bouton{display:none}body{padding:0}}
 </style></head><body>
 <button class="bouton" onclick="window.print()">Imprimer / PDF</button>
-<div class="bande-haut"><div class="gauche">{% include "garage/_logo.html" %}</div>
+<div class="bande-haut"><div class="gauche">{% include "garage/_logo.html" with hd=1 %}</div>
 <div class="droite"><b>{{ o.client.nom }}</b><br>ID Client : {{ o.client.code }}{% if o.client.nif %}<br>NIF : {{ o.client.nif }}{% endif %}{% if o.client.stat %}<br>STAT : {{ o.client.stat }}{% endif %}
 <div style="margin-top:6px"><b>Véhicule</b><br>Marque : {{ o.vehicule.marque }}<br>Modèle : {{ o.vehicule.modele }}{% if o.vehicule.immatriculation %}<br>Immatriculation : {{ o.vehicule.immatriculation }}{% endif %}{% if o.vehicule.vin %}<br>VIN : {{ o.vehicule.vin }}{% endif %}</div></div></div>
 <div class="ident">{% if p.adresse %}<b>Adresse :</b> {{ p.adresse }}<br>{% endif %}{% if p.nif %}<b>NIF :</b> {{ p.nif }}<br>{% endif %}{% if p.stat %}<b>STAT :</b> {{ p.stat }}<br>{% endif %}{% if p.telephone %}<b>Téléphone :</b> {{ p.telephone }}{% endif %}

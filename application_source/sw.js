@@ -1,12 +1,11 @@
 // Service worker : garde l'application dans l'appareil (marche sans Internet)
 // et transmet chaque page du logiciel (/app/...) au moteur qui tourne dans la coquille.
-const VERSION = "1.12.1-1796113848";
+const VERSION = "1.12.2-1796114934";
 const CACHE = "carplus-" + VERSION;
-const COQUILLE = ["./", "index.html", "coquille.js", "moteur.js", "manifest.webmanifest", "logo_csp.png", "icone512.png", "app.zip",
+const COQUILLE = ["./", "index.html", "coquille.js", "moteur.js", "manifest.webmanifest", "logo_csp.png", "icone512.png", "logiciel.zip",
   "pyodide/pyodide.js", "pyodide/pyodide.asm.js", "pyodide/pyodide.asm.wasm", "pyodide/python_stdlib.zip", "pyodide/pyodide-lock.json",
   "pyodide/openssl-1.1.1w.zip", "pyodide/hashlib-1.0.0-cp312-cp312-pyodide_2024_0_wasm32.whl", "pyodide/sqlite3-1.0.0-cp312-cp312-pyodide_2024_0_wasm32.whl", "pyodide/pillow-10.2.0-cp312-cp312-pyodide_2024_0_wasm32.whl",
-  "pyodide/tzdata-2024.1-py2.py3-none-any.whl", "wheels/django-5.2.19-py3-none-any.whl", "wheels/asgiref-3.13.0-py3-none-any.whl",
-  "wheels/sqlparse-0.6.1-py3-none-any.whl", "wheels/whitenoise-6.12.0-py3-none-any.whl"];
+  "pyodide/tzdata-2024.1-py2.py3-none-any.whl"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(COQUILLE)).then(() => self.skipWaiting()));
@@ -55,8 +54,13 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (url.pathname.startsWith(app)) { e.respondWith(versLeMoteur(e.request, app)); return; }
+  // Un lien du logiciel qui sortirait de /app/ (adresse écrite en dur) : on le remet dans le logiciel
+  if (e.request.mode === "navigate" && e.request.destination === "iframe") {
+    e.respondWith(Response.redirect(app + url.pathname.slice(base.length) + url.search, 302));
+    return;
+  }
   const nom = url.pathname.slice(base.length);
-  if (["", "index.html", "coquille.js", "moteur.js", "app.zip", "manifest.webmanifest"].includes(nom)) {
+  if (["", "index.html", "coquille.js", "moteur.js", "logiciel.zip", "manifest.webmanifest"].includes(nom)) {
     e.respondWith(reseauPuisCache(e.request));     // le logiciel : toujours la dernière version s'il y a Internet
     return;
   }
