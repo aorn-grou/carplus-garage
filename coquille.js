@@ -91,12 +91,26 @@
     if (pret && (e.key === "F5" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r")) && !e.shiftKey) { e.preventDefault(); window.carplusRecharger(); }
   });
 
+  // Nouvelle version installée pendant que l'application est ouverte
+  let dejaControle = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!dejaControle) { dejaControle = true; return; }      // toute première installation
+    if (!pret) { location.reload(); return; }                 // encore sur l'écran d'ouverture : on prend la nouvelle version tout de suite
+    const b = document.createElement("div");
+    b.id = "maj";
+    b.innerHTML = '<span>Une nouvelle version du logiciel est prête.</span><button type="button">Mettre à jour</button>';
+    b.querySelector("button").onclick = () => location.reload();
+    document.body.appendChild(b);
+  });
+
   async function demarrer() {
     if (!("serviceWorker" in navigator)) { etat("Navigateur trop ancien", 0, "Utilisez Chrome à jour."); return; }
     etat("Préparation…", 3);
     const premiere = !navigator.serviceWorker.controller;
     if (premiere) etat("Téléchargement de l'application…", 5, "Environ 29 Mo, une seule fois. Cela peut prendre quelques minutes selon la connexion.");
-    await navigator.serviceWorker.register("sw.js");
+    const inscription = await navigator.serviceWorker.register("sw.js");
+    inscription.update().catch(() => {});                    // cherche tout de suite une nouvelle version
+    setInterval(() => inscription.update().catch(() => {}), 30 * 60 * 1000);
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) {          // première visite : la page doit être contrôlée par le service worker
       await new Promise((ok) => { navigator.serviceWorker.addEventListener("controllerchange", ok, { once: true }); setTimeout(ok, 3000); });

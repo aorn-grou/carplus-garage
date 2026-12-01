@@ -1,14 +1,28 @@
 // Service worker : garde l'application dans l'appareil (marche sans Internet)
 // et transmet chaque page du logiciel (/app/...) au moteur qui tourne dans la coquille.
-const VERSION = "1.12.2-1796114934";
+const VERSION = "1.12.3-1796115386";
 const CACHE = "carplus-" + VERSION;
 const COQUILLE = ["./", "index.html", "coquille.js", "moteur.js", "manifest.webmanifest", "logo_csp.png", "icone512.png", "logiciel.zip",
   "pyodide/pyodide.js", "pyodide/pyodide.asm.js", "pyodide/pyodide.asm.wasm", "pyodide/python_stdlib.zip", "pyodide/pyodide-lock.json",
   "pyodide/openssl-1.1.1w.zip", "pyodide/hashlib-1.0.0-cp312-cp312-pyodide_2024_0_wasm32.whl", "pyodide/sqlite3-1.0.0-cp312-cp312-pyodide_2024_0_wasm32.whl", "pyodide/pillow-10.2.0-cp312-cp312-pyodide_2024_0_wasm32.whl",
   "pyodide/tzdata-2024.1-py2.py3-none-any.whl"];
 
+const CHANGEANTS = ["./", "index.html", "coquille.js", "moteur.js", "manifest.webmanifest", "logiciel.zip"];
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(COQUILLE)).then(() => self.skipWaiting()));
+  // Nouvelle version : on ne retélécharge que le logiciel ; Python et les bibliothèques (qui ne changent pas) sont repris de l'appareil
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    await Promise.all(COQUILLE.map(async (f) => {
+      if (!CHANGEANTS.includes(f)) {
+        const deja = await caches.match(f);
+        if (deja) { await c.put(f, deja); return; }
+      }
+      const rep = await fetch(f, { cache: "no-cache" });
+      if (!rep.ok) throw new Error(f + " " + rep.status);
+      await c.put(f, rep);
+    }));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("carplus-") && k !== CACHE).map((k) => caches.delete(k))))
