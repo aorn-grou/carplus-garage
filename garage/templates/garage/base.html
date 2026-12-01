@@ -18,7 +18,7 @@
     {% with u=request.resolver_match.url_name %}
     <a class="nav {% if u == 'accueil' %}actif{% endif %}" href="{% url 'accueil' %}"><span class="pic-nav" style="--c:#3aa0e8">{% icone "layout-dashboard" %}</span><span class="texte">Tableau de bord</span></a>
     <a class="nav {% if u == 'rappels' %}actif{% endif %}" href="{% url 'rappels' %}"><span class="pic-nav" style="--c:#f97316">{% icone "phone-call" %}</span><span class="texte">À contacter</span> {% if nb_alertes %}<span class="badge">{{ nb_alertes }}</span>{% endif %}</a>
-    <a href="#" role="button" class="nav installer-app" id="installer-app" hidden><span class="pic-nav" style="--c:#e5202e">{% icone "arrow-down-left" %}</span><span class="texte">Installer l'application</span></a>
+    <a href="#" role="button" class="nav installer-app" id="installer-app" data-installer hidden><span class="pic-nav" style="--c:#e5202e">{% icone "arrow-down-left" %}</span><span class="texte">Installer l'application</span></a>
     <div class="sep">Atelier</div>
     <a class="nav {% if u == 'ordre_nouveau' %}actif{% endif %}" href="{% url 'ordre_nouveau' %}"><span class="pic-nav" style="--c:#a78bfa">{% icone "clipboard-list" %}</span><span class="texte">Réception véhicule</span></a>
     <a class="nav {% if u == 'ordres' or u == 'ordre_detail' %}actif{% endif %}" href="{% url 'ordres' %}"><span class="pic-nav" style="--c:#facc15">{% icone "wrench" %}</span><span class="texte">Réparations</span></a>
@@ -54,6 +54,7 @@
         <div id="resultats"></div>
       </div>
       <div class="user"><span class="nom muted small">{{ user.get_full_name|default:user.username }} · {{ role }}</span>
+        <button type="button" class="btn petit btn-installer" data-installer hidden title="Installer l'application sur cet appareil">{% icone "arrow-down-left" %} Installer</button>
         <div class="theme" role="group" aria-label="Apparence">
           <button type="button" data-theme-choix="clair" title="Thème clair" aria-label="Thème clair">{% icone "sun" %}</button>
           <button type="button" data-theme-choix="auto" title="Comme l'appareil" aria-label="Thème automatique">{% icone "monitor" %}</button>
