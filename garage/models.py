@@ -12,6 +12,16 @@ def montant(**kw):
     return models.DecimalField(max_digits=14, decimal_places=0, default=0, **kw)
 
 
+
+def numero_en_attente():
+    """Numéro provisoire (hors ligne) : remplacé par le numéro officiel dès la synchronisation."""
+    import secrets
+    return "ATT-" + secrets.token_hex(3).upper()
+
+
+def est_en_attente(numero):
+    return bool(numero) and str(numero).startswith("ATT-")
+
 class Client(models.Model):
     PARTICULIER, SOCIETE = "particulier", "societe"
     TYPES = [(PARTICULIER, "Particulier"), (SOCIETE, "Société")]
@@ -37,6 +47,8 @@ class Client(models.Model):
     notes = models.TextField(blank=True)
     cree_le = models.DateTimeField(auto_now_add=True)
 
+    numero = models.CharField("ID client", max_length=20, blank=True, default="", editable=False)
+
     class Meta:
         ordering = ["nom"]
 
@@ -48,7 +60,11 @@ class Client(models.Model):
 
     @property
     def code(self):
-        return f"CLI-{self.pk:06d}"
+        if self.numero:                                   # numéro officiel (application synchronisée)
+            return self.numero
+        if self.pk and (not settings.SYNCHRO or self.pk < 10 ** 9):
+            return f"CLI-{self.pk:06d}"
+        return "CLI-(en attente)"
 
     @property
     def lien_facebook(self):
@@ -234,6 +250,8 @@ class OrdreReparation(models.Model):
         return reverse("ordre_detail", args=[self.pk])
 
     def save(self, *a, **kw):
+        if not self.numero and settings.SYNCHRO:
+            self.numero = numero_en_attente()                 # le serveur donnera le vrai n° (sans doublon entre appareils)
         if not self.numero:
             annee = timezone.localdate().year
             dernier = OrdreReparation.objects.filter(numero__startswith=f"{annee}-").order_by("-numero").first()
@@ -270,6 +288,11 @@ class OrdreReparation(models.Model):
     def etablir_facture(self):
         """Donne un numéro de facture définitif (FAC-000018…), une seule fois."""
         if self.numero_facture:
+            return
+        if settings.SYNCHRO:                                   # numéro FAC définitif donné par le serveur à la synchronisation
+            self.numero_facture = numero_en_attente()
+            self.date_facture = timezone.localdate()
+            self.save(update_fields=["numero_facture", "date_facture"])
             return
         with transaction.atomic():
             p = Parametres.objects.select_for_update().get(pk=Parametres.get().pk)
@@ -484,6 +507,8 @@ class Depense(models.Model):
     def save(self, *a, **kw):
         if self.photo and not self.pk:
             self.photo = compresser_photo(self.photo)
+        if not self.avec_facture and not self.numero_bon and settings.SYNCHRO:
+            self.numero_bon = numero_en_attente()
         if not self.avec_facture and not self.numero_bon:
             annee = timezone.localdate().year
             n = Depense.objects.filter(numero_bon__startswith=f"BI{annee}-").count() + 1

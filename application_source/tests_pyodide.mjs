@@ -14,6 +14,7 @@ sys.path.insert(0, "/app"); os.chdir("/app")
 os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings_navigateur"
 os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
 import django; django.setup()
+from django.conf import settings as _s; _s.SYNCHRO = False   # tests de la logique du logiciel (numéros donnés localement)
 from django.test.utils import get_runner
 from django.conf import settings
 buf = io.StringIO()

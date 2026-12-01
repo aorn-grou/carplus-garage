@@ -53,6 +53,7 @@
         <div id="resultats"></div>
       </div>
       <div class="user"><span class="nom muted small">{{ user.get_full_name|default:user.username }} · {{ role }}</span>
+        <button type="button" class="voyant-sync" id="voyant-sync" hidden title="Synchronisation entre appareils"><i></i><span></span></button>
         <button type="button" class="btn petit btn-installer" data-installer hidden title="Installer l'application sur cet appareil">{% icone "arrow-down-left" %} Installer</button>
         <div class="theme" role="group" aria-label="Apparence">
           <button type="button" data-theme-choix="clair" title="Thème clair" aria-label="Thème clair">{% icone "sun" %}</button>

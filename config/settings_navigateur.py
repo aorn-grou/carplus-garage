@@ -13,3 +13,6 @@ X_FRAME_OPTIONS = "SAMEORIGIN"     # la coquille de l'application affiche le log
 LOGGING = {"version": 1, "disable_existing_loggers": False,
            "handlers": {"console": {"class": "logging.StreamHandler"}},
            "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR"}}}
+
+# Plusieurs appareils (PC, tablette, téléphones) partagent les mêmes données, même hors ligne
+SYNCHRO = True

@@ -105,3 +105,6 @@ try:
     VERSION_CARPLUS = (BASE_DIR / "VERSION").read_text(encoding="utf-8").strip()
 except OSError:
     VERSION_CARPLUS = "?"
+
+# Synchronisation entre appareils : seulement dans l'application en ligne (voir settings_navigateur.py)
+SYNCHRO = False

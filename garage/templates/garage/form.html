@@ -1,6 +1,11 @@
 {% extends "garage/base.html" %}{% block titre %}{{ titre }}{% endblock %}
 {% block contenu %}
 <div class="entete"><div><h1>{{ titre }}</h1>{% if aide %}<div class="muted">{{ aide }}</div>{% endif %}</div></div>
+{% if synchro %}<div class="carte coul-bleu" style="max-width:760px"><h2>Appareils du garage</h2>
+{% if synchro.code %}<p>Pour relier un autre appareil (tablette, téléphone, autre ordinateur) : ouvrez l'application sur cet appareil, puis tapez ce <b>code du garage</b> :</p>
+<p style="font-size:1.8rem;font-weight:800;letter-spacing:4px;margin:6px 0">{{ synchro.code }}</p>
+<p class="small muted">Gardez ce code pour vous : toute personne qui le connaît peut relier un appareil au garage.</p>{% endif %}
+<p class="small muted">Cet appareil : n° {{ synchro.appareil|default:"—" }}.</p></div>{% endif %}
 <div class="carte" style="max-width:760px">
 <form method="post" enctype="multipart/form-data" class="formulaire">{% csrf_token %}
 {{ form.as_p }}

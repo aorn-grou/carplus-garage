@@ -1,6 +1,7 @@
 import datetime as dt
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -806,7 +807,11 @@ def parametres(request):
         form.save()
         messages.success(request, "Paramètres enregistrés.")
         return redirect("parametres")
-    return render(request, "garage/form.html", {"form": form, "titre": "Paramètres du garage",
+    synchro = None
+    if settings.SYNCHRO:                     # application en ligne : code pour relier les autres appareils
+        from . import synchro as S
+        synchro = S.lire_etat()
+    return render(request, "garage/form.html", {"form": form, "titre": "Paramètres du garage", "synchro": synchro,
                                                 "aide": "Ces informations apparaissent sur les factures et devis."})
 
 
