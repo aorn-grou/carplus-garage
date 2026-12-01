@@ -3,6 +3,11 @@
 <div class="entete"><div><h1><span class="pic-titre grand t-vert">{% icone "file-text" %}</span> Importer / Exporter Excel</h1>
 <div class="muted">Passez vos données du logiciel vers Excel, et d'Excel vers le logiciel.</div></div></div>
 
+
+{% if rapport %}<div class="carte coul-vert"><h2><span class="pic-titre t-vert">{% icone "check" %}</span> Résultat de l'import — {{ rapport.fichier }}</h2>
+<table><thead><tr><th>Données</th><th class="num">Ajoutées</th><th class="num">Déjà présentes</th></tr></thead><tbody>
+{% for quoi, crees, deja in rapport.lignes %}<tr><td>{{ quoi }}</td><td class="num"><b>{{ crees }}</b></td><td class="num">{{ deja }}</td></tr>{% endfor %}</tbody></table>
+{% if rapport.remarques %}<h3>À savoir</h3><ul>{% for r in rapport.remarques %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
 <div class="carte coul-bleu"><h2><span class="pic-titre t-bleu">{% icone "arrow-up-right" %}</span> Exporter vers Excel</h2>
 <p>Un clic : le fichier Excel (.xlsx) se télécharge, avec les colonnes prêtes, les filtres et les montants en ariary.</p>
 <div class="tuiles">{% for q, nom, ic, coul, n in exports %}
@@ -22,5 +27,15 @@
 <div class="champ"><label for="id_iv">Fichier Excel des véhicules</label><input id="id_iv" type="file" name="fichier" accept=".xlsx,.xlsm,.csv" required></div>
 <button class="btn prim">{% icone "arrow-down-left" %} Importer les véhicules</button> <a class="btn petit" href="?modele=vehicules">{% icone "file-text" %} Modèle Excel à remplir</a></form>
 </div></div>
+
+{% if est_patron %}<div class="carte coul-rouge"><h2><span class="pic-titre t-orange">{% icone "file-text" %}</span> Classeur complet du garage</h2>
+<p>Pour le fichier Excel que le garage utilisait avant le logiciel (« CAR SERVICE Plus V1 »). Le logiciel lit <b>toutes les feuilles</b> d'un coup :
+clients, véhicules, ordres de réparation, factures, check-list, achats, état de dépense et journal de caisse.</p>
+<ul class="small"><li>Les ID clients (CLI-00000x) et les numéros de facture sont gardés ; la prochaine facture suit le dernier numéro.</li>
+<li>On peut le relancer : ce qui est déjà dans le logiciel n'est pas ajouté deux fois.</li>
+<li>Une sauvegarde est faite avant l'import.</li></ul>
+<form method="post" enctype="multipart/form-data" class="formulaire">{% csrf_token %}<input type="hidden" name="action" value="importer_classeur">
+<div class="champ"><label for="id_cl">Classeur Excel du garage (.xlsx)</label><input id="id_cl" type="file" name="fichier" accept=".xlsx,.xlsm" required></div>
+<button class="btn prim">{% icone "arrow-down-left" %} Importer tout le classeur</button></form></div>{% endif %}
 <p class="small muted">Astuce : exportez d'abord la liste, modifiez ou complétez-la dans Excel, puis réimportez-la. Les lignes déjà présentes dans le logiciel ne seront pas dupliquées.</p>
 {% endblock %}

@@ -601,3 +601,90 @@ class FactureFinitionsTests(Base):
         r = self.client.get(f"/atelier/{o.pk}/imprimer/")
         self.assertContains(r, "FACTURE PAYÉE")
         self.assertNotContains(r, "Veuillez nous transférer")
+
+
+class ClasseurTests(Base):
+    """Import du classeur Excel complet du garage (toutes les feuilles)."""
+    def setUp(self):
+        super().setUp()
+        import tempfile as _t
+        from pathlib import Path as _P
+        from . import donnees as D
+        self._dossier = D.DOSSIER
+        D.DOSSIER = _P(_t.mkdtemp())
+
+    def tearDown(self):
+        from . import donnees as D
+        shutil.rmtree(D.DOSSIER, ignore_errors=True)
+        D.DOSSIER = self._dossier
+
+    def _classeur(self):
+        import datetime as dt
+        import io as _io
+        from openpyxl import Workbook
+        wb = Workbook(); ws = wb.active; ws.title = "CLIENTS"
+        ws.append(["N°", "ID Client", "Date création", "Type", "Civilité", "Nom", "Prénom", "Téléphone", "WhatsApp", "Ville", "Statut"])
+        ws.append([1, "CLI-000050", dt.datetime(2026, 7, 3), "Particulier", "M.", "Christ", "Bokossy", "034 86 919 38", None, "Antananarivo", "Actif"])
+        ws.append([2, "CLI-000051", dt.datetime(2026, 7, 27), "Société", "M", "Africa Mobile ", None, 341118002, None, "Antananarivo", "Actif"])
+        ws = wb.create_sheet("VÉHICULES")
+        ws.append(["N°", "ID Véhicule", "Client", "Immatriculation", "Marque", "Modèle", "Année", "VIN", "Kilométrage", "Carburant", "Boîte", "Statut"])
+        ws.append([1, "VIH-000006", "Christ Bokossy", None, "DONGFENG ", "FENGXING", None, "LGJE5FE03JM621601", None, "Essence", "Automatique", "Livré"])
+        ws.append([2, "VIH-000007", "Africa Mobile  ", "5245TCA", "ISUZU", "NPS6SN", None, "JAANPS71HN7100272", None, "Diesel", "Manuelle", "Livré"])
+        ws = wb.create_sheet("ORDRES")
+        ws.append(["N° OR", "Date entrée", "Heure entrée", "Date prévue", "Heure prévue", "Statut", "Mécanicien", "Client", "Téléphone",
+                   "WhatsApp", "Véhicule", "Immat.", "Marque", "Modèle", "Année", "VIN", "KM entrée", "Carburant"])
+        ws.append([6, None, None, dt.datetime(2026, 7, 7), None, "Livré", "Vazah/Deni", "Christ Bokossy", None, None, None, 0,
+                   "DONGFENG ", "FENGXING", 0, "LGJE5FE03JM621601", None, "Essence"])
+        ws.append([7, "28/07/206", None, dt.datetime(2026, 7, 31), None, "Pièces commandées", "José/Mily", "Africa Mobile  ", None, None,
+                   None, "5245TCA", "ISUZU", "NPS6SN", 0, "JAANPS71HN7100272", None, "Diesel"])
+        ws = wb.create_sheet("FACTURE")
+        ws["C2"] = "ID Client :CLI-000051"; ws["C8"] = "VIN: JAANPS71HN7100272"; ws["A11"] = "FACTURE N°:FAC- 000021"
+        ws["A12"] = "Date : 24/11/2026"
+        for i, l in enumerate([["N°", "Désignation", "Qté", "PU", "Montant"], [1, "Main d'œuvre réparation", None, None, 800000],
+                               [None, "boite vitesse"], [None, "Achat des pièces"], [None, "PNEU", 4, 565000, 2260000],
+                               [None, "TOTAL", None, None, 3060000]], start=13):
+            for j, v in enumerate(l):
+                ws.cell(row=i, column=j + 1, value=v)
+        ws = wb.create_sheet("ACHAT")
+        ws.append(["N°", "Date", "Désignation", "Marque", "Référance", "Catégorie de l'outils", "Justification de l'achat",
+                   "Fournisseur", "Quantité", "Prix Unitaire", "Total"])
+        ws.append([1, "O1/O6/2026", "Combinaison ", None, None, "Mecanique", None, None, 2, 50000, 100000])
+        ws.append([None, None, "TOTAL", None, None, None, None, None, None, None, 0])
+        ws = wb.create_sheet("ETAT DE DEPENSE")
+        ws["A13"] = "N°"
+        ws.append([1, dt.datetime(2026, 8, 4), "Nourriture ", None, None, 1, 5000, 5000])
+        ws.append([2, None, "Nourriture ", None, None, 1, 5000, 5000])
+        ws.append([3, None, "Avance mec sur ISUZU(José/Mily)", None, None, 1, 30000, 30000])
+        b = _io.BytesIO(); wb.save(b)
+        return b.getvalue()
+
+    def test_import_complet_et_relance_sans_doublon(self):
+        from .models import Parametres
+        p = Parametres.get(); p.prochain_numero_facture = 18; p.save()
+        f = self._classeur()
+        r = self.client.post("/excel/", {"action": "importer_classeur", "fichier": SimpleUploadedFile("base.xlsx", f)}, follow=True)
+        self.assertContains(r, "Résultat de l")
+        c = Client.objects.get(pk=50)
+        self.assertEqual(c.nom, "Christ Bokossy")
+        self.assertEqual(Client.objects.get(pk=51).telephone, "034 11 180 02")
+        v = Vehicule.objects.get(vin="LGJE5FE03JM621601")
+        self.assertTrue(v.immatriculation.startswith("SP-"))
+        o6 = OrdreReparation.objects.get(numero="2026-00006")
+        self.assertEqual((o6.statut, o6.date_livraison.date().isoformat()), ("livre", "2026-07-07"))
+        o7 = OrdreReparation.objects.get(numero="2026-00007")
+        self.assertEqual(o7.date_reception.date().isoformat(), "2026-07-28")
+        self.assertEqual((o7.numero_facture, o7.total), ("FAC-000021", 3060000))
+        self.assertEqual(o7.lignes.filter(prix_unitaire=0).count(), 1)          # « boite vitesse » = inclus
+        self.assertEqual(Parametres.get().prochain_numero_facture, 22)
+        self.assertEqual(Depense.objects.filter(motif="Nourriture").count(), 2)  # 2 repas le même jour = 2 dépenses
+        self.assertEqual(Depense.objects.get(motif__startswith="Avance").ordre, o7)
+        self.assertEqual(Depense.objects.get(motif__startswith="Combinaison").date.date().isoformat(), "2026-06-01")
+        avant = (Client.objects.count(), Vehicule.objects.count(), OrdreReparation.objects.count(), Depense.objects.count())
+        self.client.post("/excel/", {"action": "importer_classeur", "fichier": SimpleUploadedFile("base.xlsx", f)})
+        self.assertEqual(avant, (Client.objects.count(), Vehicule.objects.count(), OrdreReparation.objects.count(), Depense.objects.count()))
+
+    def test_reserve_au_patron(self):
+        self.client.login(username="caisse", password="secret123")
+        r = self.client.post("/excel/", {"action": "importer_classeur", "fichier": SimpleUploadedFile("b.xlsx", self._classeur())})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(OrdreReparation.objects.count(), 0)

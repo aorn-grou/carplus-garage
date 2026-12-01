@@ -17,7 +17,7 @@ from .forms import (CaisseRapideForm, ChangementProprioForm, ClientForm, Depense
 from .models import (Client, ContactClient, Depense, Entretien, Journal, LigneOrdre, OrdreReparation, Paiement, Parametres,
                      Pointage, Rappel, Systeme, Vehicule)
 from .services import generer_alertes_entretien
-from .roles import CAISSE, MECANICIEN, PATRON, exige, voit_argent
+from .roles import CAISSE, MECANICIEN, PATRON, est_patron, exige, voit_argent
 
 ARGENT = (PATRON, CAISSE)
 
@@ -960,8 +960,27 @@ def excel_page(request):
         return r
     if request.method == "POST":
         action, fichier = request.POST.get("action"), request.FILES.get("fichier")
-        if action not in ("importer_clients", "importer_vehicules"):
+        if action not in ("importer_clients", "importer_vehicules", "importer_classeur"):
             raise PermissionDenied
+        if action == "importer_classeur":
+            if not est_patron(request.user):
+                raise PermissionDenied
+            if not fichier:
+                messages.error(request, "Choisissez le fichier Excel du garage (.xlsx).")
+                return redirect("excel")
+            from .classeur import importer_classeur
+            D.creer_sauvegarde(D.DOSSIER / "avant_import")
+            try:
+                rap = importer_classeur(fichier, request.user)
+            except Exception as e:
+                messages.error(request, f"Import impossible ({e}). Rien n'a été modifié. Vérifiez que c'est bien un fichier Excel .xlsx.")
+                return redirect("excel")
+            total = sum(c for _, c, _ in rap.lignes)
+            Journal.objects.create(utilisateur=request.user, objet="import", objet_id=0, champ="classeur",
+                                   nouvelle=f"{fichier.name} : {total} élément(s)")
+            request.session["rapport_classeur"] = {"fichier": fichier.name, "lignes": rap.lignes, "remarques": rap.remarques}
+            messages.success(request, f"Classeur « {fichier.name} » importé : {total} élément(s) ajouté(s). Détail ci-dessous.")
+            return redirect("excel")
         if not fichier:
             messages.error(request, "Choisissez un fichier Excel (.xlsx) ou CSV.")
         else:
@@ -979,4 +998,5 @@ def excel_page(request):
     comptes = {"clients": Client.objects.count(), "vehicules": Vehicule.objects.count(),
                "reparations": OrdreReparation.objects.count(), "caisse": Paiement.objects.count() + Depense.objects.count(),
                "depenses": Depense.objects.count()}
-    return render(request, "garage/excel.html", {"exports": [(q, n, i, c, comptes[q]) for q, n, i, c in EXPORTS]})
+    return render(request, "garage/excel.html", {"exports": [(q, n, i, c, comptes[q]) for q, n, i, c in EXPORTS],
+                                                 "rapport": request.session.pop("rapport_classeur", None)})
