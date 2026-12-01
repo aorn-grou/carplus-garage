@@ -54,6 +54,8 @@
   async function demarrer() {
     if (!("serviceWorker" in navigator)) { etat("Navigateur trop ancien", 0, "Utilisez Chrome à jour."); return; }
     etat("Préparation…", 3);
+    const premiere = !navigator.serviceWorker.controller;
+    if (premiere) etat("Téléchargement de l'application…", 5, "Environ 29 Mo, une seule fois. Cela peut prendre quelques minutes selon la connexion.");
     await navigator.serviceWorker.register("sw.js");
     await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller) {          // première visite : la page doit être contrôlée par le service worker
