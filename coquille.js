@@ -35,6 +35,33 @@
       return choix.outcome;
     },
   };
+  // Fond du cadre de la même couleur que le thème choisi (clair / sombre) : aucun flash entre deux pages
+  function fondDuTheme() {
+    let t = null; try { t = localStorage.getItem("carplus-theme"); } catch (e) {}
+    const sombre = t === "sombre" || (t !== "clair" && matchMedia("(prefers-color-scheme: dark)").matches);
+    const f = $("app");
+    f.style.background = sombre ? "#0f1216" : "#f2f4f7";
+    f.style.colorScheme = document.documentElement.style.colorScheme = sombre ? "dark" : "light";
+  }
+  // Après chaque page : on recopie exactement le fond de la page (et la colonne du menu) dans le fond du cadre.
+  // Pendant le court instant entre deux pages, on voit donc la même image qu'avant, sans flash.
+  function fondDeLaPage() {
+    const f = $("app");
+    try {
+      const d = f.contentDocument, side = d && d.querySelector(".side");
+      const fond = getComputedStyle(d.body).backgroundColor;
+      f.style.colorScheme = document.documentElement.style.colorScheme = getComputedStyle(d.documentElement).colorScheme || "light";
+      if (side && side.getBoundingClientRect().right > 0 && getComputedStyle(side).position !== "fixed") {
+        const w = Math.round(side.getBoundingClientRect().right), c = getComputedStyle(side).backgroundColor;
+        f.style.background = `linear-gradient(to right, ${c} ${w}px, ${fond} ${w}px)`;
+      } else f.style.background = fond;
+    } catch (e) { fondDuTheme(); }
+  }
+  fondDuTheme();
+  window.addEventListener("storage", fondDuTheme);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", fondDuTheme);
+  $("app").addEventListener("load", () => { fondDeLaPage(); setTimeout(fondDeLaPage, 400); });
+  window.addEventListener("resize", () => setTimeout(fondDeLaPage, 100));
   const moteur = new Worker("moteur.js");
   let pret = false, attente = [], n = 0, rappels = {};
 
