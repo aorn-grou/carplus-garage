@@ -330,5 +330,4 @@ h1{display:flex;align-items:center;gap:12px}
 
 /* Passage d'une page à l'autre en douceur (Chrome, Edge) : l'ancienne page reste affichée jusqu'à ce que la nouvelle soit prête */
 @view-transition { navigation: auto; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .12s; }
-@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }   /* changement net, sans fondu ni page blanche */

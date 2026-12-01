@@ -8,6 +8,8 @@ html,body{margin:0;height:100%;background:#000;font-family:system-ui,Segoe UI,Ro
 #attente img{width:min(340px,80vw)}#attente{transition:opacity .25s}#attente.fini{opacity:0}
 .barre{width:min(320px,80vw);height:8px;border-radius:8px;background:#1f2633;overflow:hidden}.barre i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1aa3f0,#1d3f99,#e5202e);transition:width .3s}
 #etat{font-size:14px;letter-spacing:.5px;color:#9aa3b2}#detail{font-size:12px;color:#7d8796;min-height:1em}
+#maj{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10;display:flex;gap:12px;align-items:center;background:#15181d;color:#fff;border:1px solid #2b3240;border-radius:10px;padding:10px 14px;box-shadow:0 8px 24px rgb(0 0 0/.3);font-size:14px;max-width:calc(100vw - 32px)}
+#maj button{background:#e5202e;color:#fff;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-weight:600;cursor:pointer}
 </style></head><body>
 <div id="attente"><img src="logo_csp.png" alt="CAR SERVICE PLUS — Garage"><div class="barre"><i id="prog"></i></div><div id="etat">Ouverture…</div><div id="detail" hidden></div></div>
 <iframe id="app" title="CAR SERVICE PLUS"></iframe>
