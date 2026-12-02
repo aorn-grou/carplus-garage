@@ -99,8 +99,8 @@ export async function onRequest({ request, env, params }) {
   const url = new URL(request.url);
   try {
     if (route === "/etat" && request.method === "GET") {
-      const g = await db.prepare("SELECT nom FROM garage WHERE id = 1").first();
-      return json({ garage: !!g, nom: g ? g.nom : null, heure: maintenant() });
+      const g = await db.prepare("SELECT nom, COALESCE(ouvert, 0) AS ouvert FROM garage WHERE id = 1").first();
+      return json({ garage: !!g, nom: g ? g.nom : null, ouvert: !!(g && g.ouvert), heure: maintenant() });
     }
     if (route === "/garage/creer" && request.method === "POST") {
       const b = await request.json().catch(() => ({}));
@@ -114,9 +114,10 @@ export async function onRequest({ request, env, params }) {
     }
     if (route === "/garage/rejoindre" && request.method === "POST") {
       const b = await request.json().catch(() => ({}));
-      const g = await db.prepare("SELECT code_hash FROM garage WHERE id = 1").first();
+      const g = await db.prepare("SELECT code_hash, COALESCE(ouvert, 0) AS ouvert FROM garage WHERE id = 1").first();
       if (!g) return erreur("Aucun garage n'est encore créé.", 404);
-      if (g.code_hash !== await empreinte(normaliserCode(b.code))) return erreur("Code du garage incorrect.", 403);
+      // « ouvert » (période de test) : pas besoin du code du garage pour relier un appareil
+      if (!g.ouvert && g.code_hash !== await empreinte(normaliserCode(b.code))) return erreur("Code du garage incorrect.", 403);
       return json(await nouvelAppareil(db, b.nom_appareil));
     }
 

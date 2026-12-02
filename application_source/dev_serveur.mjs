@@ -7,7 +7,7 @@ const RACINE = process.argv[2] || "/root/navigateur/public";
 const PORT = +(process.argv[3] || 8090);
 const BASE = process.argv[4] || "/tmp/carplus_d1.sqlite";
 const sql = new DatabaseSync(BASE);
-sql.exec(`CREATE TABLE IF NOT EXISTS garage (id INTEGER PRIMARY KEY CHECK (id = 1), nom TEXT, code_hash TEXT NOT NULL, cree TEXT NOT NULL);
+sql.exec(`CREATE TABLE IF NOT EXISTS garage (id INTEGER PRIMARY KEY CHECK (id = 1), nom TEXT, code_hash TEXT NOT NULL, cree TEXT NOT NULL, ouvert INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS appareils (id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT, jeton_hash TEXT NOT NULL UNIQUE, cree TEXT NOT NULL, vu TEXT);
 CREATE TABLE IF NOT EXISTS lignes (t TEXT NOT NULL, pk INTEGER NOT NULL, donnees TEXT, m INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL, appareil INTEGER, PRIMARY KEY (t, pk));
 CREATE INDEX IF NOT EXISTS lignes_seq ON lignes (seq);

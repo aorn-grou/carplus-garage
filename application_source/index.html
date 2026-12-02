@@ -11,7 +11,7 @@ html,body{margin:0;height:100%;background:#000;font-family:system-ui,Segoe UI,Ro
 #maj{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10;display:flex;gap:12px;align-items:center;background:#15181d;color:#fff;border:1px solid #2b3240;border-radius:10px;padding:10px 14px;box-shadow:0 8px 24px rgb(0 0 0/.3);font-size:14px;max-width:calc(100vw - 32px)}
 #maj button{background:#e5202e;color:#fff;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-weight:600;cursor:pointer}
 #config{position:fixed;inset:0;overflow:auto;display:flex;align-items:center;justify-content:center;padding:16px;background:#000;color:#e8ecf2}
-#config[hidden]{display:none}.cfg-carte{width:min(460px,100%);background:#15181d;border:1px solid #2b3240;border-radius:14px;padding:22px}
+#config[hidden],#cfg-zone-code[hidden]{display:none}.cfg-carte{width:min(460px,100%);background:#15181d;border:1px solid #2b3240;border-radius:14px;padding:22px}
 .cfg-carte img{display:block;width:220px;margin:0 auto 10px}.cfg-carte h1{font-size:20px;margin:6px 0 8px;text-align:center}
 .cfg-carte p{color:#aab3c0;font-size:14px;line-height:1.5}.cfg-carte label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
 .cfg-carte input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:8px;border:1px solid #39424f;background:#0f1216;color:#fff;font:inherit;font-size:16px}
@@ -28,8 +28,8 @@ html,body{margin:0;height:100%;background:#000;font-family:system-ui,Segoe UI,Ro
 <p>Une seule fois par appareil. Ensuite, toutes les données du garage sont partagées entre l'ordinateur, la tablette et les téléphones, même sans Internet.</p>
 <p id="cfg-hors" class="msg err" hidden>Pas de connexion Internet. La première configuration a besoin d'Internet. <button type="button" id="cfg-reessayer">Réessayer</button></p>
 <label for="cfg-nom">Nom de cet appareil</label><input id="cfg-nom" placeholder="Ex. : PC du bureau, Tablette atelier" maxlength="60">
-<div id="bloc-rejoindre"><label for="cfg-code">Code du garage</label><input id="cfg-code" placeholder="Ex. : 7H4C-5UHF" autocomplete="off" autocapitalize="characters" maxlength="12">
-<p class="aide">Le patron trouve ce code dans le logiciel : menu <b>Paramètres</b> → « Code du garage ».</p>
+<div id="bloc-rejoindre"><div id="cfg-zone-code"><label for="cfg-code">Code du garage</label><input id="cfg-code" placeholder="Ex. : 7H4C-5UHF" autocomplete="off" autocapitalize="characters" maxlength="12">
+<p class="aide">Le patron trouve ce code dans le logiciel : menu <b>Paramètres</b> → « Code du garage ».</p></div>
 <button type="button" id="cfg-rejoindre" class="prim">Rejoindre le garage</button></div>
 <div id="bloc-creer" hidden><p class="aide">Aucun garage n'est encore créé : cet appareil sera le <b>premier appareil du garage</b>. Un code sera créé pour relier les autres appareils.</p>
 <button type="button" id="cfg-creer" class="prim">Créer le garage</button></div>

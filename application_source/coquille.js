@@ -119,14 +119,16 @@
     $("attente").style.display = "none";
     const c = $("config"); c.hidden = false;
     const msg = (t, err) => { $("cfg-msg").textContent = t; $("cfg-msg").className = err ? "msg err" : "msg"; };
-    let garageExiste = null;
+    let garageExiste = null, ouvert = false;
     try {
       const r = await fetch("api/etat", { cache: "no-store" });
-      garageExiste = (await r.json()).garage;
+      const etatServeur = await r.json();
+      garageExiste = etatServeur.garage; ouvert = !!etatServeur.ouvert;
       $("cfg-hors").hidden = true;
     } catch (e) { $("cfg-hors").hidden = false; }
     $("bloc-creer").hidden = garageExiste !== false;
     $("bloc-rejoindre").hidden = garageExiste === false;
+    $("cfg-zone-code").hidden = ouvert;                  // période de test : pas de code à taper
     $("cfg-reessayer").onclick = () => configurerAppareil();
     const nomAppareil = () => ($("cfg-nom").value.trim() || (/Android|iPhone|iPad/.test(navigator.userAgent) ? "Tablette / téléphone" : "Ordinateur"));
     const envoyer = (mode) => new Promise((ok) => {
@@ -142,7 +144,7 @@
     };
     $("cfg-creer").onclick = (e) => agir("creer", e.currentTarget);
     $("cfg-rejoindre").onclick = (e) => {
-      if ($("cfg-code").value.replace(/[^A-Za-z0-9]/g, "").length < 8) { msg("Tapez le code du garage (8 caractères, ex. 7H4C-5UHF).", true); return; }
+      if (!ouvert && $("cfg-code").value.replace(/[^A-Za-z0-9]/g, "").length < 8) { msg("Tapez le code du garage (8 caractères, ex. 7H4C-5UHF).", true); return; }
       agir("rejoindre", e.currentTarget);
     };
   }
