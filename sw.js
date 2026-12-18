@@ -1,6 +1,6 @@
 // Service worker : garde l'application dans l'appareil (marche sans Internet)
 // et transmet chaque page du logiciel (/app/...) au moteur qui tourne dans la coquille.
-const VERSION = "1.14-1797594080";
+const VERSION = "1.15-1797595695";
 const CACHE = "carplus-" + VERSION;
 const COQUILLE = ["./", "index.html", "coquille.js", "moteur.js", "manifest.webmanifest", "logo_csp.png", "icone512.png", "logiciel.zip",
   "pyodide/pyodide.js", "pyodide/pyodide.asm.js", "pyodide/pyodide.asm.wasm", "pyodide/python_stdlib.zip", "pyodide/pyodide-lock.json",
