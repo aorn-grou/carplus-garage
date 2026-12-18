@@ -796,3 +796,15 @@ class GestionFinanciereTests(Base):
         self.assertEqual(self.client.get("/finance/listes/").status_code, 403)
         self.client.login(username="meca", password="secret123")
         self.assertEqual(self.client.get("/finance/").status_code, 403)
+
+    def test_cases_vides_et_ancienne_categorie(self):
+        from .finance import solde_caisse
+        from .models import ANCIENNES_CATEGORIES
+        jour = timezone.localdate().isoformat()
+        r = self.client.post("/finance/caisse/", {"date": jour, "libelle": "Solde initial", "categorie": "Apport", "entree": "500000", "sortie": ""})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(solde_caisse(), 500000)
+        r = self.client.post("/finance/factures/nouvelle/", {"type": "Fournisseur", "numero": "LUB-1", "date_emission": jour, "tiers": "H",
+                                                             "montant": "150000", "montant_paye_saisi": ""})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(ANCIENNES_CATEGORIES["divers"], "Autres")

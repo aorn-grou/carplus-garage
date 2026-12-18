@@ -230,6 +230,10 @@ def appliquer(lignes_json):
                     continue
                 for obj in serializers.deserialize("python", [l["d"]], ignorenonexistent=True,
                                                    handle_forward_references=True):
+                    if t == "garage.depense":       # dépense d'avant la v1.14 : ancien code de catégorie → libellé
+                        from .models import ANCIENNES_CATEGORIES
+                        o = obj.object
+                        o.categorie = ANCIENNES_CATEGORIES.get(o.categorie, o.categorie)
                     obj.save()
                     for chemin in _fichiers_de(obj.object):
                         if not (settings.MEDIA_ROOT / chemin).exists():

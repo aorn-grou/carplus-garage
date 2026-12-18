@@ -472,6 +472,13 @@ MODES = [("especes", "Espèces"), ("mobile", "Mobile Money"), ("virement", "Vire
 COMPTES = {"especes": "Caisse", "mobile": "Mobile Money"}
 
 
+# Anciens codes de catégorie de dépense (avant la v1.14) → libellés des listes
+ANCIENNES_CATEGORIES = {"pieces": "Achat de pièces", "consommables": "Consommables / huile", "salaires": "Salaires",
+                        "transport": "Transport", "carburant": "Carburant", "electricite": "Électricité / Eau",
+                        "internet": "Téléphone / Internet", "loyer": "Loyer", "outillage": "Outillage",
+                        "entretien": "Entretien garage", "frais": "Frais bancaires / mobile money", "divers": "Autres"}
+
+
 def compte_du_mode(mode):
     return COMPTES.get(mode, "Banque")
 

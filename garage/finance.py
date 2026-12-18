@@ -410,6 +410,10 @@ class FactureForm(forms.ModelForm):
         super().__init__(*a, **kw)
         self.fields["achat"].queryset = Achat.objects.all()[:300]
         self.fields["achat"].required = False
+        self.fields["montant_paye_saisi"].required = False
+
+    def clean_montant_paye_saisi(self):
+        return self.cleaned_data.get("montant_paye_saisi") or 0
 
 
 @exige(*ARGENT)
@@ -447,6 +451,17 @@ class MouvementForm(forms.ModelForm):
         model = MouvementCaisse
         fields = ["date", "libelle", "categorie", "entree", "sortie", "piece", "observations"]
         widgets = {"date": DATE, "observations": NOTE}
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        for f in ("entree", "sortie"):          # une case laissée vide = 0
+            self.fields[f].required = False
+
+    def clean_entree(self):
+        return self.cleaned_data.get("entree") or 0
+
+    def clean_sortie(self):
+        return self.cleaned_data.get("sortie") or 0
 
     def clean(self):
         d = super().clean()
