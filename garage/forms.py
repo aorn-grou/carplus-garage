@@ -66,10 +66,16 @@ class DepenseForm(forms.ModelForm):
     class Meta:
         model = Depense
         fields = ["avec_facture", "montant", "categorie", "motif", "fournisseur", "numero_document",
-                  "mode", "photo", "ordre"]
+                  "mode", "reference_paiement", "photo", "ordre", "observations"]
+        widgets = {"observations": forms.Textarea(attrs={"rows": 2})}
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
+        from .models import ListeChoix
+        cats = ListeChoix.valeurs("depenses")
+        if self.instance and self.instance.categorie and self.instance.categorie not in cats:
+            cats.append(self.instance.categorie)
+        self.fields["categorie"].widget = forms.Select(choices=[(c, c) for c in cats])
         self.fields["ordre"].queryset = OrdreReparation.objects.select_related("vehicule").exclude(statut="annule")
         self.fields["ordre"].required = False
 

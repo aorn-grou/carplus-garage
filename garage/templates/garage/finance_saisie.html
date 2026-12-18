@@ -1,0 +1,9 @@
+{% extends "garage/base.html" %}{% block titre %}{{ titre }}{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1>{{ titre }}</h1></div></div>
+<div class="carte" style="max-width:760px">
+<form method="post" class="formulaire">{% csrf_token %}
+{{ form.as_p }}
+<button class="btn prim">Enregistrer</button> <a class="btn" href="{% url retour %}">Annuler</a></form>
+{% if supprimable %}<form method="post" style="margin-top:14px" onsubmit="return confirm('Supprimer ce mouvement de caisse ?')">{% csrf_token %}<input type="hidden" name="action" value="supprimer"><button class="btn-lien" style="color:var(--rouge)">Supprimer ce mouvement</button></form>{% endif %}
+</div>{% endblock %}

@@ -1,0 +1,4 @@
+{# Choix de la période (Tout = comme l'Excel : cumul de toutes les lignes) #}
+<div class="onglets">{% for code, nom in periodes %}<a href="?periode={{ code }}{% if extra %}&{{ extra }}{% endif %}" class="{% if per.periode == code %}actif{% endif %}">{{ nom }}</a>{% endfor %}
+{% if per.prec %}<span style="margin-left:auto;display:inline-flex;gap:4px"><a class="btn petit" href="?periode={{ per.periode }}&date={{ per.prec|date:'Y-m-d' }}{% if extra %}&{{ extra }}{% endif %}" aria-label="Période précédente">◀</a><a class="btn petit" href="?periode={{ per.periode }}{% if extra %}&{{ extra }}{% endif %}">Aujourd'hui</a><a class="btn petit" href="?periode={{ per.periode }}&date={{ per.suiv|date:'Y-m-d' }}{% if extra %}&{{ extra }}{% endif %}" aria-label="Période suivante">▶</a></span>{% endif %}</div>
+<p class="small muted" style="margin:-4px 0 12px">{{ per.libelle }}</p>

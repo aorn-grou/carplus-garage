@@ -688,3 +688,111 @@ class ClasseurTests(Base):
         r = self.client.post("/excel/", {"action": "importer_classeur", "fichier": SimpleUploadedFile("b.xlsx", self._classeur())})
         self.assertEqual(r.status_code, 403)
         self.assertEqual(OrdreReparation.objects.count(), 0)
+
+
+# ---------------------------------------------------------------- gestion financière (classeur « Gestion financière »)
+class GestionFinanciereTests(Base):
+    """Écrans et calculs repris du classeur Excel du garage, import / export sans doublon."""
+    def setUp(self):
+        super().setUp()
+        import tempfile as _t
+        from pathlib import Path as _P
+        from . import donnees as D
+        self._dossier = D.DOSSIER
+        D.DOSSIER = _P(_t.mkdtemp())
+
+    def tearDown(self):
+        from . import donnees as D
+        shutil.rmtree(D.DOSSIER, ignore_errors=True)
+        D.DOSSIER = self._dossier
+
+    def _classeur_rempli(self):
+        import datetime as dt
+        from openpyxl import load_workbook
+        from .excel_finance import MODELE
+        wb = load_workbook(MODELE)
+        D = dt.datetime
+
+        def ligne(f, r, vals):
+            for j, v in enumerate(vals, start=1):
+                if v is not None:
+                    wb[f].cell(r, j).value = v
+        ligne("Achats", 5, ["", D(2026, 12, 1), "Auto Pièces", "0341234567", "Filtre", "FA-77", 4, 12000, None, "Espèces", "Payé"])
+        ligne("Achats", 6, ["", D(2026, 12, 2), "Pneus Tana", "", "Pneu", "PT-9", 2, 180000, None, "Mobile Money", "Partiellement payé"])
+        ligne("Recettes", 5, ["", D(2026, 12, 3), "Rakoto", "", "Vidange", "Entretien périodique", "Espèces", 60000])
+        ligne("Recettes", 6, ["", D(2026, 12, 4), "Rabe", "", "Diagnostic", "Diagnostic", "Mobile Money", 30000, "MV123"])
+        ligne("Dépenses", 5, ["", D(2026, 12, 5), "JIRAMA", "Électricité / Eau", "Électricité", "J-55", "Espèces", 45000])
+        ligne("Dépenses", 6, ["", D(2026, 12, 6), "Agence", "Assurance garage", "Assurance", "", "Virement bancaire", 100000])
+        ligne("Factures", 5, ["PT-9", D(2026, 12, 2), D(2026, 12, 10), "Fournisseur", "Pneus Tana", "", 360000, 100000])
+        ligne("Paiements", 5, ["", D(2026, 12, 3), "Reçu", "Rakoto", "", "Espèces", 60000, "Caisse"])      # = la recette
+        ligne("Paiements", 6, ["", D(2026, 12, 8), "Payé", "Pneus Tana", "PT-9", "Mobile Money", 100000, "Mobile Money"])
+        ligne("Caisse", 5, [D(2026, 12, 1), "", "Solde initial", "Apport", 500000])
+        ligne("Caisse", 6, [D(2026, 12, 1), "", "Achat filtres", "Autre", None, 48000])
+        ligne("Caisse", 7, [D(2026, 12, 3), "", "Vidange Rakoto", "Encaissement", 60000])               # = la recette
+        ligne("Caisse", 8, [D(2026, 12, 5), "", "JIRAMA", "Autre", None, 45000])                        # = la dépense
+        ligne("Caisse", 9, [D(2026, 12, 7), "", "Retrait patron", "Retrait", None, 20000])
+        b = io.BytesIO(); wb.save(b); b.seek(0)
+        return b
+
+    def test_import_classeur_memes_totaux_que_l_excel(self):
+        from .finance import indicateurs
+        from .models import Facture
+        f = self._classeur_rempli(); f.name = "gf.xlsx"
+        r = self.client.post("/excel/", {"action": "importer_classeur", "fichier": f})
+        self.assertEqual(r.status_code, 302)
+        k = indicateurs({"periode": "tout"})
+        self.assertEqual((k["recettes"], k["depenses"], k["achats"], k["solde_net"]), (90000, 145000, 408000, -55000))
+        self.assertEqual((k["a_payer"], k["caisse"], k["payes"]), (260000, 447000, 100000))
+        self.assertEqual(Facture.objects.get(numero="PT-9").statut, "Partiellement payée")
+        # relancer l'import : rien n'est ajouté deux fois
+        from .classeur import importer_classeur
+        rap = importer_classeur(self._classeur_rempli(), self.patron)
+        self.assertEqual(sum(c for _, c, _ in rap.lignes), 0)
+
+    def test_export_puis_reimport_sans_doublon(self):
+        from openpyxl import load_workbook
+        from .classeur import importer_classeur
+        from .excel_finance import exporter_finance
+        from .finance import indicateurs
+        importer_classeur(self._classeur_rempli(), self.patron)
+        avant = indicateurs({"periode": "tout"})
+        r = self.client.get("/excel/?exporter=gestion_financiere")
+        self.assertEqual(r.status_code, 200)
+        wb = load_workbook(io.BytesIO(r.content))
+        self.assertEqual(wb["Tableau de bord"]["B4"].value, "=SUM(Recettes!H5:H304)")       # formules de l'Excel gardées
+        self.assertTrue(wb["Achats"]["A5"].value.startswith("ACH-"))
+        rap = importer_classeur(io.BytesIO(exporter_finance()), self.patron)
+        self.assertEqual(sum(c for _, c, _ in rap.lignes), 0)
+        apres = indicateurs({"periode": "tout"})
+        for x in ("recettes", "depenses", "achats", "a_payer", "caisse", "payes"):
+            self.assertEqual(avant[x], apres[x], x)
+
+    def test_achat_paye_cree_le_paiement_et_sort_de_la_caisse(self):
+        from .finance import solde_caisse
+        from .models import Achat
+        jour = timezone.localdate().isoformat()
+        self.client.post("/finance/caisse/", {"date": jour, "libelle": "Solde initial", "categorie": "Apport", "entree": "100000", "sortie": "0"})
+        self.client.post("/finance/achats/nouveau/", {"date": jour, "fournisseur": "AP", "designation": "Filtre", "quantite": "2",
+                                                      "prix_unitaire": "15000", "mode": "especes", "statut_saisi": "Payé"})
+        a = Achat.objects.get()
+        self.assertEqual((a.total, a.statut, a.reste, a.paiements.count()), (30000, "Payé", 0, 1))
+        self.assertEqual(solde_caisse(), 70000)
+        self.client.post("/finance/achats/nouveau/", {"date": jour, "fournisseur": "PT", "designation": "Pneu", "quantite": "1",
+                                                      "prix_unitaire": "200000", "mode": "mobile", "statut_saisi": "Partiellement payé",
+                                                      "acompte": "50000"})
+        b = Achat.objects.get(fournisseur="PT")
+        self.assertEqual((b.statut, b.reste), ("Partiellement payé", 150000))
+        self.client.post(f"/finance/achats/{b.pk}/", {"action": "payer", "montant": "150000", "date": jour, "mode": "mobile"})
+        self.assertEqual(Achat.objects.get(pk=b.pk).statut, "Payé")
+        self.assertEqual(solde_caisse(), 70000)                 # Mobile Money : la caisse espèces ne bouge pas
+
+    def test_pages_et_acces(self):
+        for url in ["/finance/", "/finance/?periode=mois", "/finance/achats/", "/finance/achats/nouveau/", "/finance/recettes/",
+                    "/finance/recettes/nouvelle/", "/finance/paiements/", "/finance/paiements/nouveau/", "/finance/factures/",
+                    "/finance/factures/nouvelle/", "/finance/caisse/", "/finance/listes/", "/excel/?modele=gestion_financiere"]:
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+        self.client.login(username="caisse", password="secret123")
+        self.assertEqual(self.client.get("/finance/").status_code, 200)
+        self.assertEqual(self.client.get("/finance/listes/").status_code, 403)
+        self.client.login(username="meca", password="secret123")
+        self.assertEqual(self.client.get("/finance/").status_code, 403)

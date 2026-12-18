@@ -4,6 +4,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, re_path
 from django.views.static import serve
 
+from garage import finance as fin
 from garage import views as v
 
 urlpatterns = [
@@ -52,6 +53,24 @@ urlpatterns = [
     path("parametres/", v.parametres, name="parametres"),
     path("donnees/", v.donnees_page, name="donnees"),
     path("excel/", v.excel_page, name="excel"),
+    # Gestion financière (classeur Excel du garage)
+    path("finance/", fin.tableau, name="finance"),
+    path("finance/achats/", fin.achats, name="finance_achats"),
+    path("finance/achats/nouveau/", fin.achat_form, name="finance_achat_nouveau"),
+    path("finance/achats/<int:pk>/", fin.achat_detail, name="finance_achat"),
+    path("finance/achats/<int:pk>/modifier/", fin.achat_form, name="finance_achat_modifier"),
+    path("finance/recettes/", fin.recettes, name="finance_recettes"),
+    path("finance/recettes/nouvelle/", fin.paiement_form, {"sens": "recu"}, name="finance_recette_nouvelle"),
+    path("finance/recettes/<int:pk>/", fin.paiement_form, {"sens": "recu"}, name="finance_recette"),
+    path("finance/paiements/", fin.paiements, name="finance_paiements"),
+    path("finance/paiements/nouveau/", fin.paiement_form, {"sens": "paye"}, name="finance_paiement_nouveau"),
+    path("finance/paiements/<int:pk>/", fin.paiement_form, {"sens": "paye"}, name="finance_paiement"),
+    path("finance/factures/", fin.factures, name="finance_factures"),
+    path("finance/factures/nouvelle/", fin.facture_form, name="finance_facture_nouvelle"),
+    path("finance/factures/<int:pk>/", fin.facture_form, name="finance_facture"),
+    path("finance/caisse/", fin.caisse_especes, name="finance_caisse"),
+    path("finance/caisse/<int:pk>/", fin.mouvement, name="finance_mouvement"),
+    path("finance/listes/", fin.listes, name="finance_listes"),
     # Photos : servies uniquement aux utilisateurs connectés (contrôle par le middleware)
     re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
 ]

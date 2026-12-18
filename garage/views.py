@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 
 from .forms import (CaisseRapideForm, ChangementProprioForm, ClientForm, DepenseForm, EntretienForm, LigneForm,
                     NoteForm, PaiementForm, PhotoForm, RappelForm, ReceptionForm, VehiculeForm)
-from .models import (Client, ContactClient, Depense, Entretien, Journal, LigneOrdre, OrdreReparation, Paiement, Parametres,
+from .models import (Achat, Client, ContactClient, Depense, Facture, ListeChoix, MouvementCaisse, Entretien, Journal, LigneOrdre, OrdreReparation, Paiement, Parametres,
                      Pointage, Rappel, Systeme, Vehicule)
 from .services import generer_alertes_entretien
 from .roles import CAISSE, MECANICIEN, PATRON, est_patron, exige, voit_argent
@@ -44,7 +44,7 @@ def accueil(request):
     }
     if voit_argent(request.user):
         debut = timezone.make_aware(dt.datetime.combine(aujourd_hui, dt.time.min))
-        ctx["entrees_jour"] = Paiement.objects.filter(date__gte=debut).aggregate(s=Sum("montant"))["s"] or 0
+        ctx["entrees_jour"] = Paiement.objects.filter(sens="recu", date__gte=debut).aggregate(s=Sum("montant"))["s"] or 0
         ctx["sorties_jour"] = Depense.objects.filter(date__gte=debut).aggregate(s=Sum("montant"))["s"] or 0
         impayes = [o for o in OrdreReparation.objects.filter(statut="livre").prefetch_related("lignes", "paiements")
                    if o.reste > 0]
@@ -611,10 +611,12 @@ def caisse(request):
     else:
         form = CaisseRapideForm()
     periode, debut, fin, d0, d1, prec, suiv, libelle = _periode(request)
-    entrees = Paiement.objects.filter(date__gte=d0, date__lt=d1)
+    entrees = Paiement.objects.filter(sens="recu", date__gte=d0, date__lt=d1)
     sorties = Depense.objects.filter(date__gte=d0, date__lt=d1)
+    payes = Paiement.objects.filter(sens="paye", date__gte=d0, date__lt=d1)      # paiements aux fournisseurs (achats)
     total_e = entrees.aggregate(s=Sum("montant"))["s"] or 0
-    total_s = sorties.aggregate(s=Sum("montant"))["s"] or 0
+    total_paye = payes.aggregate(s=Sum("montant"))["s"] or 0
+    total_s = (sorties.aggregate(s=Sum("montant"))["s"] or 0) + total_paye
 
     # Graphique : par jour (semaine/mois) ou par mois (année)
     barres = []
@@ -625,6 +627,9 @@ def caisse(request):
              entrees.annotate(k=trunc("date", tzinfo=tz)).values("k").annotate(s=Sum("montant"))}
         s = {r["k"].date() if hasattr(r["k"], "date") else r["k"]: r["s"] for r in
              sorties.annotate(k=trunc("date", tzinfo=tz)).values("k").annotate(s=Sum("montant"))}
+        for r in payes.annotate(k=trunc("date", tzinfo=tz)).values("k").annotate(s=Sum("montant")):
+            k = r["k"].date() if hasattr(r["k"], "date") else r["k"]
+            s[k] = s.get(k, 0) + r["s"]
         jours = []
         if periode == "annee":
             jours = [debut.replace(month=m) for m in range(1, 13)]
@@ -651,7 +656,8 @@ def caisse(request):
         "entrees": entrees.select_related("ordre")[:200], "sorties": sorties.select_related("ordre")[:200],
         "total_e": total_e, "total_s": total_s, "solde": total_e - total_s, "barres": barres,
         "par_mode": [(noms_modes.get(r["mode"], r["mode"]), r["s"]) for r in par_mode],
-        "par_cat": [(noms_cat.get(r["categorie"], r["categorie"]), r["s"]) for r in par_cat],
+        "par_cat": [(noms_cat.get(r["categorie"], r["categorie"]), r["s"]) for r in par_cat]
+                   + ([("Paiements fournisseurs (achats)", total_paye)] if total_paye else []),
         "avec_facture": sorties.filter(avec_facture=True).aggregate(s=Sum("montant"))["s"] or 0,
         "sans_facture": sorties.filter(avec_facture=False).aggregate(s=Sum("montant"))["s"] or 0,
         "periodes": [("jour", "Jour"), ("semaine", "Semaine"), ("mois", "Mois"), ("annee", "Année")],
@@ -677,14 +683,15 @@ def depenses(request):
         qs = qs.filter(Q(motif__icontains=q) | Q(fournisseur__icontains=q) | Q(numero_document__icontains=q))
     total = qs.aggregate(s=Sum("montant"))["s"] or 0
     return render(request, "garage/depenses.html", {"depenses": qs[:300], "total": total, "facture": f,
-                                                    "categorie": cat, "categories": Depense.CATEGORIES, "q": q or ""})
+                                                    "categorie": cat, "q": q or "",
+                                                    "categories": [(c, c) for c in ListeChoix.valeurs("depenses")]})
 
 
 @exige(*ARGENT)
 def depense_nouvelle(request):
     initial = {"ordre": request.GET.get("ordre")}
     if request.GET.get("ordre"):
-        initial["categorie"] = "pieces"
+        initial["categorie"] = "Achat de pièces"
     form = DepenseForm(request.POST or None, request.FILES or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         d = form.save(commit=False)
@@ -951,6 +958,16 @@ def excel_page(request):
     from . import donnees as D
     from .models import Client, Depense, OrdreReparation, Paiement, Vehicule
     quoi = request.GET.get("exporter")
+    if quoi == "gestion_financiere":
+        from .excel_finance import exporter_finance
+        r = HttpResponse(exporter_finance(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        r["Content-Disposition"] = f'attachment; filename="CAR_SERVICE_PLUS_Gestion_Financiere_{timezone.localdate():%Y-%m-%d}.xlsx"'
+        return r
+    if request.GET.get("modele") == "gestion_financiere":
+        from .excel_finance import MODELE
+        r = HttpResponse(MODELE.read_bytes(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        r["Content-Disposition"] = 'attachment; filename="CAR_SERVICE_PLUS_Gestion_Financiere_vierge.xlsx"'
+        return r
     if quoi:
         if quoi not in D.TABLES:
             raise PermissionDenied
@@ -983,7 +1000,8 @@ def excel_page(request):
             total = sum(c for _, c, _ in rap.lignes)
             Journal.objects.create(utilisateur=request.user, objet="import", objet_id=0, champ="classeur",
                                    nouvelle=f"{fichier.name} : {total} élément(s)")
-            request.session["rapport_classeur"] = {"fichier": fichier.name, "lignes": rap.lignes, "remarques": rap.remarques}
+            request.session["rapport_classeur"] = {"fichier": fichier.name, "lignes": rap.lignes, "remarques": rap.remarques,
+                                                   "finance": getattr(rap, "finance", False)}
             messages.success(request, f"Classeur « {fichier.name} » importé : {total} élément(s) ajouté(s). Détail ci-dessous.")
             return redirect("excel")
         if not fichier:

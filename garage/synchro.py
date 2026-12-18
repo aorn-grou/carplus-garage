@@ -21,10 +21,10 @@ from django.db.models.query import QuerySet
 from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 
 # Ordre d'application : les tables « parents » avant les « enfants »
-TABLES = ["auth.user", "garage.parametres", "garage.systeme", "garage.typeentretien", "garage.client", "garage.vehicule",
-          "garage.changementproprietaire", "garage.ordrereparation", "garage.notevisite", "garage.pointage",
-          "garage.entretien", "garage.ligneordre", "garage.photodegat", "garage.paiement", "garage.depense",
-          "garage.rappel", "garage.contactclient", "garage.journal"]
+TABLES = ["auth.user", "garage.parametres", "garage.systeme", "garage.typeentretien", "garage.listechoix", "garage.client",
+          "garage.vehicule", "garage.changementproprietaire", "garage.ordrereparation", "garage.notevisite", "garage.pointage",
+          "garage.entretien", "garage.ligneordre", "garage.photodegat", "garage.achat", "garage.facture", "garage.paiement",
+          "garage.depense", "garage.mouvementcaisse", "garage.rappel", "garage.contactclient", "garage.journal"]
 PLAGE = 10 ** 9
 
 _etat = {"actif": False, "application": False, "appareil": None}

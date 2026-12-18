@@ -1,0 +1,18 @@
+{% extends "garage/base.html" %}{% load carplus %}{% block titre %}Achats{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1><span class="pic-titre grand t-orange">{% icone "truck" %}</span> Achats</h1>
+<div class="muted">Achats et approvisionnements. Montant total = quantité × prix unitaire, calculé automatiquement.</div></div>
+<div><a class="btn prim" href="{% url 'finance_achat_nouveau' %}">{% icone "plus" %} Nouvel achat</a></div></div>
+{% with extra="q="|add:q|add:"&statut="|add:statut %}{% include "garage/_finance_periode.html" %}{% endwith %}
+<form class="no-print" style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap"><input type="hidden" name="periode" value="{{ per.periode }}">
+<input name="q" value="{{ q }}" placeholder="Fournisseur, pièce, n° de facture…" style="max-width:300px">
+<select name="statut" onchange="this.form.submit()"><option value="">Tous les statuts</option>{% for s in statuts %}<option {% if s == statut %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+<button class="btn petit">{% icone "search" %} Chercher</button></form>
+<div class="grille g2" style="margin-bottom:12px"><div class="stat orange"><div class="v">{{ total|ar }}</div><div class="l">Total des achats affichés</div></div>
+<div class="stat rouge"><div class="v">{{ reste|ar }}</div><div class="l">Reste à payer aux fournisseurs</div></div></div>
+<div class="carte"><div class="table-scroll"><table><tr><th>Réf.</th><th>Date</th><th>Fournisseur</th><th>Désignation / pièce</th><th>N° facture</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant total</th><th>Mode</th><th>Statut</th></tr>
+{% for a in achats %}<tr class="lien" data-href="{% url 'finance_achat' a.pk %}"><td class="small"><b>{{ a.reference }}</b></td><td class="small">{{ a.date|date:"d/m/Y" }}</td><td>{{ a.fournisseur }}<div class="small muted">{{ a.telephone }}</div></td><td>{{ a.designation }}{% if a.ordre %}<div class="small muted">Pour {{ a.ordre.numero }}</div>{% endif %}</td><td class="small">{{ a.numero_facture }}</td>
+<td class="num">{{ a.quantite|nombre }}</td><td class="num">{{ a.prix_unitaire|ar }}</td><td class="num"><b>{{ a.total|ar }}</b></td><td class="small">{{ a.get_mode_display }}</td>
+<td>{% with s=a.statut %}<span class="pastille {% if s == 'Payé' %}vert{% elif s == 'À payer' %}rouge{% else %}orange{% endif %}">{{ s }}</span>{% endwith %}</td></tr>
+{% empty %}<tr><td colspan="10" class="muted">Aucun achat pour cette période.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

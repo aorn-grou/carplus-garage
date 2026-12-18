@@ -179,7 +179,9 @@ def _t_reparations():
 
 def _t_caisse():
     from .models import Depense, Paiement
-    lignes = [(p.date, "Entrée", p.libelle, p.get_mode_display(), int(p.montant), "", "") for p in Paiement.objects.all()]
+    lignes = [(p.date, "Entrée" if p.sens == "recu" else "Sortie", p.libelle, p.get_mode_display(),
+               int(p.montant) if p.sens == "recu" else -int(p.montant), p.categorie or ("" if p.sens == "recu" else "Paiement fournisseur"),
+               p.reference) for p in Paiement.objects.all()]
     lignes += [(d.date, "Sortie", d.motif, d.get_mode_display(), -int(d.montant), d.get_categorie_display(),
                 "facture" if d.avec_facture else f"bon {d.numero_bon}") for d in Depense.objects.all()]
     lignes.sort(key=lambda l: l[0])

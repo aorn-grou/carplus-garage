@@ -1,0 +1,10 @@
+{% extends "garage/base.html" %}{% load carplus %}{% block titre %}Listes{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1><span class="pic-titre grand t-gris">{% icone "tags" %}</span> Listes (catégories)</h1>
+<div class="muted">Modifiez les listes selon l'organisation du garage (feuille « Paramètres » de l'Excel).</div></div></div>
+<div class="grille g2">{% for code, nom, valeurs in listes %}<div class="carte"><h2>{{ nom }}</h2>
+<table>{% for v in valeurs %}<tr><td>{{ v.valeur }}</td><td class="num"><form method="post" style="display:inline" onsubmit="return confirm('Retirer « {{ v.valeur|escapejs }} » de la liste ?')">{% csrf_token %}<input type="hidden" name="liste" value="{{ code }}"><input type="hidden" name="action" value="retirer"><input type="hidden" name="pk" value="{{ v.pk }}"><button class="btn-lien" aria-label="Retirer {{ v.valeur }}">{% icone "trash-2" %}</button></form></td></tr>{% endfor %}</table>
+<form method="post" style="display:flex;gap:6px;margin-top:10px">{% csrf_token %}<input type="hidden" name="liste" value="{{ code }}"><input type="hidden" name="action" value="ajouter"><input name="valeur" placeholder="Nouvelle catégorie" required maxlength="80"><button class="btn petit prim">Ajouter</button></form></div>{% endfor %}
+<div class="carte"><h2>Modes de paiement</h2><p class="small">{{ modes|join:" · " }}</p>
+<h2>Statuts facture</h2><p class="small">{{ statuts|join:" · " }}</p><p class="small muted">Ces deux listes sont fixes : le logiciel s'en sert pour calculer les comptes et les statuts.</p></div></div>
+{% endblock %}

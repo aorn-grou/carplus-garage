@@ -1,0 +1,27 @@
+{% extends "garage/base.html" %}{% load carplus %}{% block titre %}{% if achat %}Achat {{ achat.reference }}{% else %}Nouvel achat{% endif %}{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1><span class="pic-titre grand t-orange">{% icone "truck" %}</span> {% if achat %}Achat {{ achat.reference }}{% else %}Nouvel achat{% endif %}</h1>
+{% if achat %}<div class="muted">{{ achat.fournisseur }} · {{ achat.designation }}</div>{% endif %}</div></div>
+<div class="grille g2">
+<div class="carte"><h2>{% if achat %}Modifier{% else %}Saisir l'achat{% endif %}</h2>
+<form method="post" enctype="multipart/form-data" class="formulaire" action="{% if achat %}{% url 'finance_achat_modifier' achat.pk %}{% else %}{% url 'finance_achat_nouveau' %}{% endif %}">{% csrf_token %}
+{{ form.as_p }}
+<p class="small muted">Montant total = quantité × prix unitaire (calculé). « Payé » crée tout de suite le paiement au fournisseur.</p>
+<button class="btn prim">Enregistrer</button> <a class="btn" href="{% url 'finance_achats' %}">Annuler</a></form></div>
+{% if achat %}<div>
+<div class="carte coul-orange"><h2>Montants</h2><table>
+<tr><td>Montant total</td><td class="num"><b>{{ achat.total|ar }}</b></td></tr>
+<tr><td>Déjà payé</td><td class="num">{% if achat.montant_paye is None %}<span class="muted">acompte non détaillé</span>{% else %}{{ achat.montant_paye|ar }}{% endif %}</td></tr>
+<tr><td>Reste à payer</td><td class="num"><b>{% if achat.reste is None %}—{% else %}{{ achat.reste|ar }}{% endif %}</b></td></tr>
+<tr><td>Statut</td><td class="num"><span class="pastille {% if achat.statut == 'Payé' %}vert{% elif achat.statut == 'À payer' %}rouge{% else %}orange{% endif %}">{{ achat.statut }}</span></td></tr></table>
+{% if achat.photo %}<p><a href="{{ achat.photo.url }}" target="_blank" rel="noopener"><img src="{{ achat.photo.url }}" alt="Facture de l'achat" style="max-width:100%;border-radius:8px"></a></p>{% endif %}</div>
+{% if achat.statut != "Payé" %}<div class="carte coul-vert"><h2>{% icone "banknote" %} Enregistrer un paiement</h2>
+<form method="post" class="formulaire" action="{% url 'finance_achat' achat.pk %}">{% csrf_token %}<input type="hidden" name="action" value="payer">
+<div class="grille g2"><div class="champ"><label for="p-m">Montant (Ar)</label><input id="p-m" name="montant" type="number" min="1" value="{{ achat.reste|default_if_none:''|floatformat:0 }}" required></div>
+<div class="champ"><label for="p-d">Date</label><input id="p-d" name="date" type="date" value="{{ aujourdhui|date:'Y-m-d' }}"></div></div>
+<div class="grille g2"><div class="champ"><label for="p-mode">Mode</label><select id="p-mode" name="mode">{% for c, n in modes %}<option value="{{ c }}" {% if c == achat.mode %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+<div class="champ"><label for="p-r">N° transaction / reçu</label><input id="p-r" name="reference"></div></div>
+<button class="btn vert">Enregistrer le paiement</button></form></div>{% endif %}
+<div class="carte"><h2>Paiements de cet achat</h2><table>{% for p in achat.paiements.all %}<tr><td class="small">{{ p.date|date:"d/m/Y" }} · {{ p.reference }}</td><td class="small">{{ p.get_mode_display }}</td><td class="num">{{ p.montant|ar }}</td></tr>{% empty %}<tr><td class="muted">Aucun paiement enregistré.</td></tr>{% endfor %}</table></div>
+</div>{% endif %}
+</div>{% endblock %}

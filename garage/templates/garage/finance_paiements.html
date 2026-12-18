@@ -1,0 +1,15 @@
+{% extends "garage/base.html" %}{% load carplus %}{% block titre %}Paiements{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1><span class="pic-titre grand t-bleu">{% icone "banknote" %}</span> Paiements</h1>
+<div class="muted">Journal détaillé des règlements reçus et effectués.</div></div>
+<div><a class="btn prim" href="{% url 'finance_paiement_nouveau' %}">{% icone "plus" %} Paiement à un fournisseur</a> <a class="btn" href="{% url 'finance_recette_nouvelle' %}">{% icone "plus" %} Paiement reçu</a></div></div>
+{% with extra="sens="|add:sens|add:"&compte="|add:compte %}{% include "garage/_finance_periode.html" %}{% endwith %}
+<form class="no-print" style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap"><input type="hidden" name="periode" value="{{ per.periode }}">
+<select name="sens" onchange="this.form.submit()"><option value="">Reçus et payés</option><option value="recu" {% if sens == 'recu' %}selected{% endif %}>Reçu</option><option value="paye" {% if sens == 'paye' %}selected{% endif %}>Payé</option></select>
+<select name="compte" onchange="this.form.submit()"><option value="">Tous les comptes</option>{% for c in "Caisse,Banque,Mobile Money"|cut:"" %}{% endfor %}<option {% if compte == 'Caisse' %}selected{% endif %}>Caisse</option><option {% if compte == 'Banque' %}selected{% endif %}>Banque</option><option {% if compte == 'Mobile Money' %}selected{% endif %}>Mobile Money</option></select></form>
+<div class="grille g2" style="margin-bottom:12px"><div class="stat vert"><div class="v">{{ total_recu|ar }}</div><div class="l">Paiements reçus</div></div><div class="stat rose"><div class="v">{{ total_paye|ar }}</div><div class="l">Paiements effectués</div></div></div>
+<div class="carte"><div class="table-scroll"><table><tr><th>Réf.</th><th>Date</th><th>Sens</th><th>Client / fournisseur</th><th>N° facture / Réf.</th><th>Mode</th><th class="num">Montant</th><th>Compte</th><th>N° transaction</th></tr>
+{% for p in paiements %}<tr class="lien" data-href="{% if p.ordre_id %}{% url 'ordre_detail' p.ordre_id %}{% elif p.sens == 'recu' %}{% url 'finance_recette' p.pk %}{% else %}{% url 'finance_paiement' p.pk %}{% endif %}">
+<td class="small"><b>{{ p.reference }}</b></td><td class="small">{{ p.date|date:"d/m/Y" }}</td><td><span class="pastille {% if p.sens == 'recu' %}vert{% else %}rouge{% endif %}">{{ p.get_sens_display }}</span></td><td>{{ p.nom_tiers }}</td><td class="small">{{ p.doc }}</td><td class="small">{{ p.get_mode_display }}</td><td class="num"><b>{{ p.montant|ar }}</b></td><td class="small">{{ p.compte }}</td><td class="small">{{ p.reference_paiement }}</td></tr>
+{% empty %}<tr><td colspan="9" class="muted">Aucun paiement pour cette période.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

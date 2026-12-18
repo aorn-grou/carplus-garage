@@ -1,5 +1,7 @@
 """Import du classeur Excel du garage (« CAR SERVICE Plus V1 Base ») : toutes les feuilles d'un coup.
 
+Le classeur « Gestion financière » (Tableau de bord, Achats, Recettes, Dépenses, Factures, Paiements, Caisse,
+Paramètres) est reconnu aussi : voir excel_finance.py.
 Feuilles reconnues : CLIENTS, VÉHICULES, ORDRES, ACHAT, ETAT DE DEPENSE, journale, PARAMÈTRES,
 les feuilles de facture (FACTURE N° : FAC-…) et les check-lists après réparation.
 On peut relancer l'import : ce qui existe déjà n'est pas recréé.
@@ -105,13 +107,13 @@ STATUTS = {"en attente": "recu", "diagnostic": "diagnostic", "devis en cours": "
 
 def _categorie_depense(texte, cat_excel=""):
     t = _cle(texte + " " + cat_excel)
-    for mots, cat in ((("essence", "gasoil", "carburant"), "carburant"), (("taxi", "transport"), "transport"),
-                      (("avance", "salaire", "paie"), "salaires"), (("mecanique", "outil", "cle ", "compresseur"), "outillage"),
-                      (("huile", "graisse", "liquide"), "consommables"), (("telephone", "credit"), "internet"),
-                      (("piece",), "pieces")):
+    for mots, cat in ((("essence", "gasoil", "carburant"), "Carburant"), (("taxi", "transport"), "Transport"),
+                      (("avance", "salaire", "paie"), "Salaires"), (("mecanique", "outil", "cle ", "compresseur"), "Outillage"),
+                      (("huile", "graisse", "liquide"), "Consommables / huile"), (("telephone", "credit"), "Téléphone / Internet"),
+                      (("piece",), "Achat de pièces")):
         if any(m in t + " " for m in mots):
             return cat
-    return "divers"
+    return "Autres"
 
 
 # ------------------------------------------------------------------ import principal
@@ -130,15 +132,21 @@ def importer_classeur(fichier, utilisateur=None):
     from openpyxl import load_workbook
     wb = load_workbook(fichier, data_only=True)
     r = Rapport()
+    from .excel_finance import est_classeur_finance, importer_finance
+    finance = est_classeur_finance(wb)
     with transaction.atomic():
         clients = _clients(wb, r)
         vehicules = _vehicules(wb, r, clients)
         ordres = _ordres(wb, r, clients, vehicules, utilisateur)
         _factures_et_checklists(wb, r, clients, ordres, utilisateur)
-        _achats(wb, r, utilisateur)
+        if finance:            # classeur « Gestion financière » : ses feuilles Achats, Paramètres… ont leur propre format
+            importer_finance(wb, r, utilisateur)
+        else:
+            _achats(wb, r, utilisateur)
+            _parametres(wb, r)
         _etat_depense(wb, r, ordres, utilisateur)
         _journal(wb, r, utilisateur)
-        _parametres(wb, r)
+    r.finance = finance
     return r
 
 

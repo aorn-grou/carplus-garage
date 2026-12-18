@@ -1,0 +1,12 @@
+{% extends "garage/base.html" %}{% load carplus %}{% block titre %}{% if facture %}Facture {{ facture.numero }}{% else %}Nouvelle facture{% endif %}{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1><span class="pic-titre grand t-violet">{% icone "file-check" %}</span> {% if facture %}Facture {{ facture.numero }}{% else %}Nouvelle facture{% endif %}</h1>
+{% if facture %}<div class="muted">{{ facture.type }} · {{ facture.tiers }}</div>{% endif %}</div></div>
+<div class="grille g2"><div class="carte"><form method="post" class="formulaire">{% csrf_token %}{{ form.as_p }}
+<button class="btn prim">Enregistrer</button> <a class="btn" href="{% url 'finance_factures' %}">Annuler</a></form></div>
+{% if facture %}<div><div class="carte coul-violet"><h2>Montants</h2><table>
+<tr><td>Montant facture</td><td class="num"><b>{{ facture.montant|ar }}</b></td></tr><tr><td>Montant payé</td><td class="num">{{ facture.montant_paye|ar }}</td></tr>
+<tr><td>Reste à payer</td><td class="num"><b>{{ facture.reste|ar }}</b></td></tr><tr><td>Statut</td><td class="num">{{ facture.statut }}{% if facture.en_retard %} · <b style="color:var(--rouge)">en retard</b>{% endif %}</td></tr></table>
+{% if facture.reste > 0 and not facture.annulee %}<p>{% if facture.type == "Fournisseur" %}<a class="btn vert" href="{% url 'finance_paiement_nouveau' %}?facture={{ facture.pk }}">{% icone "banknote" %} Enregistrer un paiement</a>{% else %}<a class="btn vert" href="{% url 'finance_recette_nouvelle' %}">{% icone "banknote" %} Enregistrer un encaissement</a>{% endif %}</p>{% endif %}</div>
+<div class="carte"><h2>Paiements de cette facture</h2><table>{% for p in paiements %}<tr><td class="small">{{ p.date|date:"d/m/Y" }} · {{ p.reference }}</td><td class="small">{{ p.get_mode_display }}</td><td class="num">{{ p.montant|ar }}</td></tr>{% empty %}<tr><td class="muted">Aucun paiement enregistré.</td></tr>{% endfor %}</table></div></div>{% endif %}
+</div>{% endblock %}

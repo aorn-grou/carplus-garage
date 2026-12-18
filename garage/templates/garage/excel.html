@@ -28,6 +28,20 @@
 <button class="btn prim">{% icone "arrow-down-left" %} Importer les véhicules</button> <a class="btn petit" href="?modele=vehicules">{% icone "file-text" %} Modèle Excel à remplir</a></form>
 </div></div>
 
+<div class="carte coul-orange" id="gestion-financiere"><h2><span class="pic-titre t-orange">{% icone "gauge" %}</span> Classeur « Gestion financière »</h2>
+<p>Le classeur <b>CAR SERVICE PLUS — Gestion financière</b> : tableau de bord, achats, recettes, dépenses, factures, paiements, caisse et paramètres.
+Le logiciel le remplit et le relit tel quel : mêmes feuilles, mêmes colonnes, mêmes formules.</p>
+<div class="tuiles">
+<a class="tuile t-orange" href="?exporter=gestion_financiere"><span class="pic-titre t-orange">{% icone "arrow-up-right" %}</span><b>Exporter le classeur rempli</b><span>Toutes les données financières du logiciel · .xlsx</span></a>
+<a class="tuile t-gris" href="?modele=gestion_financiere"><span class="pic-titre t-gris">{% icone "file-text" %}</span><b>Classeur vierge</b><span>À remplir dans Excel puis à importer · .xlsx</span></a>
+<a class="tuile t-bleu" href="{% url 'finance' %}"><span class="pic-titre t-bleu">{% icone "layout-dashboard" %}</span><b>Voir le tableau de bord</b><span>Les mêmes indicateurs, en direct</span></a></div>
+{% if est_patron %}<form method="post" enctype="multipart/form-data" class="formulaire" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="action" value="importer_classeur">
+<div class="champ"><label for="id_gf">Classeur « Gestion financière » rempli dans Excel (.xlsx)</label><input id="id_gf" type="file" name="fichier" accept=".xlsx,.xlsm" required></div>
+<button class="btn prim">{% icone "arrow-down-left" %} Importer le classeur</button></form>
+<ul class="small"><li>Le classeur est reconnu tout seul ; vous pouvez aussi l'envoyer avec le bouton « Importer tout le classeur » plus bas.</li>
+<li>Une ligne déjà importée n'est jamais ajoutée deux fois. Une ligne qui porte une référence du logiciel (REC-, DEP-, ACH-…) met à jour la fiche.</li>
+<li>Une même somme notée dans plusieurs feuilles (Recettes, Paiements, Caisse) n'est comptée qu'une fois. Une sauvegarde est faite avant l'import.</li></ul>{% endif %}</div>
+
 {% if est_patron %}<div class="carte coul-rouge"><h2><span class="pic-titre t-orange">{% icone "file-text" %}</span> Classeur complet du garage</h2>
 <p>Pour le fichier Excel que le garage utilisait avant le logiciel (« CAR SERVICE Plus V1 »). Le logiciel lit <b>toutes les feuilles</b> d'un coup :
 clients, véhicules, ordres de réparation, factures, check-list, achats, état de dépense et journal de caisse.</p>

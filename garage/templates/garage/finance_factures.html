@@ -1,0 +1,14 @@
+{% extends "garage/base.html" %}{% load carplus %}{% block titre %}Factures{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1><span class="pic-titre grand t-violet">{% icone "file-check" %}</span> Factures</h1>
+<div class="muted">Factures clients (dont celles des réparations, ajoutées automatiquement) et factures fournisseurs. Le reste et le statut sont calculés.</div></div>
+<div><a class="btn prim" href="{% url 'finance_facture_nouvelle' %}?type=Fournisseur">{% icone "plus" %} Facture fournisseur</a> <a class="btn" href="{% url 'finance_facture_nouvelle' %}?type=Client">{% icone "plus" %} Autre facture client</a></div></div>
+<div class="onglets"><a href="?" class="{% if not type and not statut %}actif{% endif %}">Toutes</a><a href="?type=Client" class="{% if type == 'Client' %}actif{% endif %}">Clients</a><a href="?type=Fournisseur" class="{% if type == 'Fournisseur' %}actif{% endif %}">Fournisseurs</a>
+<a href="?statut=retard" class="{% if statut == 'retard' %}actif{% endif %}">En retard</a>{% for s in statuts %}<a href="?statut={{ s|urlencode }}" class="{% if statut == s %}actif{% endif %}">{{ s }}</a>{% endfor %}</div>
+<div class="grille g2" style="margin-bottom:12px"><div class="stat bleu"><div class="v">{{ a_recevoir|ar }}</div><div class="l">Factures clients à recevoir</div></div><div class="stat violet"><div class="v">{{ a_payer|ar }}</div><div class="l">Factures fournisseurs à payer</div></div></div>
+<div class="carte"><div class="table-scroll"><table><tr><th>N° facture</th><th>Émission</th><th>Échéance</th><th>Type</th><th>Client / fournisseur</th><th>N° OR / Réf. achat</th><th class="num">Montant</th><th class="num">Payé</th><th class="num">Reste</th><th>Statut</th></tr>
+{% for f in factures %}<tr class="lien" data-href="{{ f.lien }}"><td><b>{{ f.numero }}</b></td><td class="small">{{ f.date|date:"d/m/Y" }}</td><td class="small" {% if f.en_retard %}style="color:var(--rouge);font-weight:700"{% endif %}>{{ f.echeance|date:"d/m/Y" }}{% if f.en_retard %} · en retard{% endif %}</td>
+<td class="small">{{ f.type }}</td><td>{{ f.tiers }}</td><td class="small">{{ f.reference }}</td><td class="num">{{ f.montant|ar }}</td><td class="num">{{ f.paye|ar }}</td><td class="num"><b>{{ f.reste|ar }}</b></td>
+<td><span class="pastille {% if f.statut == 'Payée' %}vert{% elif f.statut == 'Annulée' %}gris{% elif f.statut == 'À payer' %}rouge{% else %}orange{% endif %}">{{ f.statut }}</span></td></tr>
+{% empty %}<tr><td colspan="10" class="muted">Aucune facture.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

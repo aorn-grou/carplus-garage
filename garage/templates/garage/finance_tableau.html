@@ -1,0 +1,32 @@
+{% extends "garage/base.html" %}{% load carplus %}{% block titre %}Tableau de bord financier{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1><span class="pic-titre grand t-bleu">{% icone "gauge" %}</span> Tableau de bord financier</h1>
+<div class="muted">Les mêmes indicateurs que le classeur Excel du garage — montants en Ariary (Ar).</div></div>
+<div><a class="btn" href="{% url 'excel' %}?exporter=gestion_financiere">{% icone "arrow-up-right" %} Exporter le classeur Excel</a></div></div>
+{% include "garage/_finance_periode.html" %}
+<div class="grille g3 kpi">
+<a class="stat vert" href="{% url 'finance_recettes' %}?periode={{ per.periode }}"><div class="v">{{ k.recettes|ar }}</div><div class="l">Total recettes encaissées</div></a>
+<a class="stat rouge" href="{% url 'depenses' %}"><div class="v">{{ k.depenses|ar }}</div><div class="l">Total dépenses enregistrées</div></a>
+<a class="stat orange" href="{% url 'finance_achats' %}?periode={{ per.periode }}"><div class="v">{{ k.achats|ar }}</div><div class="l">Total achats enregistrés</div></a>
+<div class="stat"><div class="v" style="color:{% if k.solde_net < 0 %}var(--rouge){% else %}var(--nuit){% endif %}">{{ k.solde_net|ar }}</div><div class="l">Solde net recettes − dépenses</div></div>
+<a class="stat bleu" href="{% url 'finance_factures' %}?type=Client"><div class="v">{{ k.a_recevoir|ar }}</div><div class="l">Factures clients à recevoir</div></a>
+<a class="stat violet" href="{% url 'finance_factures' %}?type=Fournisseur"><div class="v">{{ k.a_payer|ar }}</div><div class="l">Factures fournisseurs à payer</div></a>
+<a class="stat turquoise" href="{% url 'finance_caisse' %}"><div class="v">{{ k.caisse|ar }}</div><div class="l">Solde actuel caisse espèces</div></a>
+<a class="stat vert" href="{% url 'finance_paiements' %}?sens=recu&periode={{ per.periode }}"><div class="v">{{ k.recus|ar }}</div><div class="l">Total paiements reçus</div></a>
+<a class="stat rose" href="{% url 'finance_paiements' %}?sens=paye&periode={{ per.periode }}"><div class="v">{{ k.payes|ar }}</div><div class="l">Total paiements effectués</div></a>
+</div>
+
+<div class="grille g2" style="margin-top:16px">
+<div class="carte coul-bleu"><h2><span class="pic-titre t-bleu">{% icone "wallet" %}</span> Argent par compte <span class="small muted">(tous les mouvements enregistrés)</span></h2>
+<table><tr><th>Compte</th><th class="num">Solde</th></tr>
+{% for c, s in k.comptes.items %}<tr><td>{{ c }}</td><td class="num"><b {% if s < 0 %}style="color:var(--rouge)"{% endif %}>{{ s|ar }}</b></td></tr>{% endfor %}</table>
+<p class="small muted">Banque et Mobile Money : différence entre l'argent reçu et payé par ces moyens (sans solde de départ).</p></div>
+<div class="carte coul-orange"><h2><span class="pic-titre t-orange">{% icone "triangle-alert" %}</span> En plus de l'Excel</h2>
+<table><tr><td>Résultat après achats (recettes − dépenses − achats)</td><td class="num"><b {% if k.resultat < 0 %}style="color:var(--rouge)"{% endif %}>{{ k.resultat|ar }}</b></td></tr>
+<tr><td>Achats restant à payer (sans facture fournisseur enregistrée)</td><td class="num"><b>{{ k.achats_a_payer|ar }}</b></td></tr>
+<tr><td>Factures en retard (échéance dépassée)</td><td class="num"><b {% if k.retards %}style="color:var(--rouge)"{% endif %}>{{ k.retards|length }}</b></td></tr></table>
+{% if k.retards %}<ul class="small" style="margin:8px 0 0;padding-left:18px">{% for f in k.retards|slice:":6" %}<li><a href="{{ f.lien }}">{{ f.numero }}</a> — {{ f.tiers }} : {{ f.reste|ar }} (échéance {{ f.echeance|date:"d/m/Y" }})</li>{% endfor %}</ul>{% endif %}</div>
+</div>
+<div class="carte" style="margin-top:16px"><h2>À retenir</h2>
+<p class="small">Le solde net est un indicateur simple (recettes moins dépenses), pas nécessairement le bénéfice comptable. Les encaissements et dépenses en espèces arrivent automatiquement dans la caisse ; les opérations bancaires ou Mobile Money n'y sont pas reportées.</p></div>
+{% endblock %}

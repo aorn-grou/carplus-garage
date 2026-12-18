@@ -1,0 +1,14 @@
+{% extends "garage/base.html" %}{% load carplus %}{% block titre %}Recettes{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1><span class="pic-titre grand t-vert">{% icone "hand-coins" %}</span> Recettes</h1>
+<div class="muted">Chaque recette réellement encaissée : paiements des réparations, ventes de pièces, autres services.</div></div>
+<div><a class="btn prim" href="{% url 'finance_recette_nouvelle' %}">{% icone "plus" %} Nouvelle recette</a></div></div>
+{% with extra="categorie="|add:categorie %}{% include "garage/_finance_periode.html" %}{% endwith %}
+<form class="no-print" style="display:flex;gap:8px;margin-bottom:12px"><input type="hidden" name="periode" value="{{ per.periode }}">
+<select name="categorie" onchange="this.form.submit()" style="max-width:280px"><option value="">Toutes les catégories</option>{% for c in categories %}<option {% if c == categorie %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></form>
+<div class="grille g2" style="margin-bottom:12px"><div class="stat vert"><div class="v">{{ total|ar }}</div><div class="l">Total encaissé</div></div>
+<div class="carte" style="margin:0"><table>{% for r in par_cat %}<tr><td class="small">{{ r.categorie|default:"(paiements de réparations)" }}</td><td class="num small">{{ r.s|ar }}</td></tr>{% endfor %}</table></div></div>
+<div class="carte"><div class="table-scroll"><table><tr><th>Réf.</th><th>Date</th><th>Client</th><th>N° OR / facture</th><th>Désignation / prestation</th><th>Catégorie</th><th>Mode</th><th class="num">Montant encaissé</th><th>Réf. paiement</th></tr>
+{% for p in recettes %}<tr class="lien" data-href="{% if p.ordre_id %}{% url 'ordre_detail' p.ordre_id %}{% else %}{% url 'finance_recette' p.pk %}{% endif %}"><td class="small"><b>{{ p.reference }}</b></td><td class="small">{{ p.date|date:"d/m/Y" }}</td><td>{{ p.nom_tiers }}</td><td class="small">{{ p.doc }}</td><td>{{ p.libelle }}</td><td class="small">{{ p.categorie }}</td><td class="small">{{ p.get_mode_display }}</td><td class="num"><b>{{ p.montant|ar }}</b></td><td class="small">{{ p.reference_paiement }}</td></tr>
+{% empty %}<tr><td colspan="9" class="muted">Aucune recette pour cette période.</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

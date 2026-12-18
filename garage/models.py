@@ -1,3 +1,4 @@
+import datetime
 """Données du garage CAR PLUS. Montants en ariary (entiers)."""
 from django.conf import settings
 from django.db import models, transaction
@@ -237,6 +238,7 @@ class OrdreReparation(models.Model):
                       help_text="Si rempli, c'est ce montant qui est facturé ; les lignes sans prix apparaissent « inclus ».")
     numero_facture = models.CharField("N° de facture", max_length=20, blank=True, editable=False)
     date_facture = models.DateField(null=True, blank=True, editable=False)
+    echeance = models.DateField("Échéance de paiement", null=True, blank=True)
     date_livraison = models.DateTimeField(null=True, blank=True)
     cree_par = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
 
@@ -289,10 +291,12 @@ class OrdreReparation(models.Model):
         """Donne un numéro de facture définitif (FAC-000018…), une seule fois."""
         if self.numero_facture:
             return
+        if not self.echeance:
+            self.echeance = timezone.localdate() + datetime.timedelta(days=Parametres.get().delai_paiement)
         if settings.SYNCHRO:                                   # numéro FAC définitif donné par le serveur à la synchronisation
             self.numero_facture = numero_en_attente()
             self.date_facture = timezone.localdate()
-            self.save(update_fields=["numero_facture", "date_facture"])
+            self.save(update_fields=["numero_facture", "date_facture", "echeance"])
             return
         with transaction.atomic():
             p = Parametres.objects.select_for_update().get(pk=Parametres.get().pk)
@@ -300,11 +304,11 @@ class OrdreReparation(models.Model):
             self.date_facture = timezone.localdate()
             p.prochain_numero_facture += 1
             p.save(update_fields=["prochain_numero_facture"])
-            self.save(update_fields=["numero_facture", "date_facture"])
+            self.save(update_fields=["numero_facture", "date_facture", "echeance"])
 
     @property
     def paye(self):
-        return self.paiements.aggregate(s=Sum("montant"))["s"] or 0
+        return self.paiements.filter(sens="recu").aggregate(s=Sum("montant"))["s"] or 0
 
     @property
     def reste(self):
@@ -462,21 +466,110 @@ class PhotoDegat(models.Model):
         super().save(*a, **kw)
 
 
-MODES = [("especes", "Espèces"), ("mobile", "Mobile money"), ("banque", "Banque / chèque")]
+MODES = [("especes", "Espèces"), ("mobile", "Mobile Money"), ("virement", "Virement bancaire"), ("cheque", "Chèque"),
+         ("carte", "Carte"), ("banque", "Banque (autre)")]
+# Compte touché par chaque mode (feuille Paiements de l'Excel : Caisse / Banque / Mobile Money)
+COMPTES = {"especes": "Caisse", "mobile": "Mobile Money"}
+
+
+def compte_du_mode(mode):
+    return COMPTES.get(mode, "Banque")
+
+
+def prochain_numero(modele, champ, prefixe, annee):
+    """Référence suivante, ex. ACH-2026-0007 (hors ligne en mode synchronisé : numéro « en attente »)."""
+    if settings.SYNCHRO:
+        return numero_en_attente()
+    base = f"{prefixe}-{annee}-"
+    nums = [int(x[len(base):]) for x in modele.objects.filter(**{champ + "__startswith": base}).values_list(champ, flat=True)
+            if x[len(base):].isdigit()]
+    return f"{base}{(max(nums) if nums else 0) + 1:04d}"
+
+
+class ListeChoix(models.Model):
+    """Listes modifiables par le garage (feuille « Paramètres » de l'Excel)."""
+    LISTES = [("depenses", "Catégories de dépenses"), ("recettes", "Catégories de recettes")]
+    liste = models.CharField(max_length=20, choices=LISTES)
+    valeur = models.CharField(max_length=80)
+    ordre = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["liste", "ordre", "valeur"]
+        unique_together = [("liste", "valeur")]
+
+    def __str__(self):
+        return self.valeur
+
+    @classmethod
+    def valeurs(cls, liste):
+        return list(cls.objects.filter(liste=liste).values_list("valeur", flat=True))
+
+    @classmethod
+    def ajouter(cls, liste, valeur):
+        valeur = (valeur or "").strip()[:80]
+        if valeur and not cls.objects.filter(liste=liste, valeur__iexact=valeur).exists():
+            dernier = cls.objects.filter(liste=liste).order_by("-ordre").first()
+            cls.objects.create(liste=liste, valeur=valeur, ordre=(dernier.ordre + 1) if dernier else 1)
+        return valeur
 
 
 class Paiement(models.Model):
-    """Argent qui entre dans la caisse."""
+    """Argent reçu (recette) ou payé (fournisseur). Feuilles « Recettes » et « Paiements » de l'Excel."""
+    SENS = [("recu", "Reçu"), ("paye", "Payé")]
     date = models.DateTimeField(default=timezone.now)
     montant = montant()
     mode = models.CharField(max_length=10, choices=MODES, default="especes")
-    libelle = models.CharField("Libellé", max_length=200)
+    libelle = models.CharField("Désignation / prestation", max_length=200)
     ordre = models.ForeignKey(OrdreReparation, null=True, blank=True, on_delete=models.PROTECT, related_name="paiements")
     client = models.ForeignKey(Client, null=True, blank=True, on_delete=models.PROTECT, related_name="paiements")
     par = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    # Gestion financière (Excel du garage)
+    sens = models.CharField(max_length=4, choices=SENS, default="recu")
+    reference = models.CharField("Réf.", max_length=30, blank=True, default="", db_index=True)
+    categorie = models.CharField("Catégorie", max_length=80, blank=True, default="")
+    tiers = models.CharField("Client / fournisseur", max_length=150, blank=True, default="")
+    document = models.CharField("N° OR / facture / référence", max_length=60, blank=True, default="")
+    reference_paiement = models.CharField("N° transaction / reçu", max_length=80, blank=True, default="")
+    observations = models.TextField(blank=True, default="")
+    achat = models.ForeignKey("Achat", null=True, blank=True, on_delete=models.SET_NULL, related_name="paiements")
+    facture = models.ForeignKey("Facture", null=True, blank=True, on_delete=models.SET_NULL, related_name="paiements")
 
     class Meta:
         ordering = ["-date"]
+
+    def save(self, *a, **kw):
+        if not self.reference:
+            self.reference = prochain_numero(Paiement, "reference", "PAY" if self.sens == "paye" else "REC",
+                                             timezone.localtime(self.date).year if self.date else timezone.localdate().year)
+        super().save(*a, **kw)
+
+    @property
+    def compte(self):
+        return compte_du_mode(self.mode)
+
+    @property
+    def nom_tiers(self):
+        if self.tiers:
+            return self.tiers
+        if self.client_id:
+            return self.client.nom
+        if self.ordre_id:
+            return self.ordre.client.nom
+        if self.achat_id:
+            return self.achat.fournisseur
+        return ""
+
+    @property
+    def doc(self):
+        if self.document:
+            return self.document
+        if self.ordre_id:
+            return self.ordre.numero_facture or self.ordre.numero
+        if self.facture_id:
+            return self.facture.numero
+        if self.achat_id:
+            return self.achat.reference
+        return ""
 
 
 class Depense(models.Model):
@@ -489,7 +582,10 @@ class Depense(models.Model):
     ]
     date = models.DateTimeField(default=timezone.now)
     montant = montant()
-    categorie = models.CharField("Catégorie", max_length=15, choices=CATEGORIES, default="divers")
+    categorie = models.CharField("Catégorie", max_length=80, default="Autres")   # liste modifiable (Paramètres)
+    reference = models.CharField("Réf. dépense", max_length=30, blank=True, default="", db_index=True)
+    reference_paiement = models.CharField("Référence paiement", max_length=80, blank=True, default="")
+    observations = models.TextField(blank=True, default="")
     avec_facture = models.BooleanField("Avec facture", default=True)
     fournisseur = models.CharField("Fournisseur / bénéficiaire", max_length=150, blank=True)
     numero_document = models.CharField("N° de facture", max_length=60, blank=True)
@@ -507,12 +603,146 @@ class Depense(models.Model):
     def save(self, *a, **kw):
         if self.photo and not self.pk:
             self.photo = compresser_photo(self.photo)
+        if not self.reference:
+            self.reference = prochain_numero(Depense, "reference", "DEP",
+                                             timezone.localtime(self.date).year if self.date else timezone.localdate().year)
         if not self.avec_facture and not self.numero_bon and settings.SYNCHRO:
             self.numero_bon = numero_en_attente()
         if not self.avec_facture and not self.numero_bon:
             annee = timezone.localdate().year
             n = Depense.objects.filter(numero_bon__startswith=f"BI{annee}-").count() + 1
             self.numero_bon = f"BI{annee}-{n:04d}"
+        super().save(*a, **kw)
+
+
+    def get_categorie_display(self):
+        return self.categorie
+
+
+class Achat(models.Model):
+    """Achats et approvisionnements (feuille « Achats » de l'Excel)."""
+    STATUTS = [("À payer", "À payer"), ("Partiellement payé", "Partiellement payé"), ("Payé", "Payé")]
+    reference = models.CharField("Réf. achat", max_length=30, blank=True, default="", db_index=True)
+    date = models.DateField(default=timezone.localdate)
+    fournisseur = models.CharField(max_length=150)
+    telephone = models.CharField("Téléphone", max_length=60, blank=True, default="")
+    designation = models.CharField("Désignation / pièce", max_length=250)
+    numero_facture = models.CharField("N° facture fournisseur", max_length=60, blank=True, default="")
+    quantite = models.DecimalField("Quantité", max_digits=10, decimal_places=2, default=1)
+    prix_unitaire = montant(verbose_name="Prix unitaire (Ar)")
+    mode = models.CharField("Mode de paiement", max_length=10, choices=MODES, default="especes")
+    statut_saisi = models.CharField("Statut paiement", max_length=20, choices=STATUTS, default="À payer",
+                                    help_text="Utilisé tant qu'aucun paiement n'est enregistré pour cet achat.")
+    observations = models.TextField(blank=True, default="")
+    ordre = models.ForeignKey(OrdreReparation, null=True, blank=True, on_delete=models.SET_NULL, related_name="achats",
+                              verbose_name="Pour la réparation")
+    photo = models.ImageField("Photo de la facture", upload_to="achats/%Y/%m", blank=True)
+    par = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-date", "-pk"]
+
+    def __str__(self):
+        return f"{self.reference} · {self.designation}"
+
+    def save(self, *a, **kw):
+        if self.photo and not self.pk:
+            self.photo = compresser_photo(self.photo)
+        if not self.reference:
+            self.reference = prochain_numero(Achat, "reference", "ACH", (self.date or timezone.localdate()).year)
+        super().save(*a, **kw)
+
+    @property
+    def total(self):
+        return (self.quantite or 0) * (self.prix_unitaire or 0)
+
+    @property
+    def montant_paye(self):
+        if self.pk and self.paiements.exists():
+            return sum(p.montant for p in self.paiements.all())
+        return {"Payé": self.total, "À payer": 0}.get(self.statut_saisi)     # None = partiel sans détail
+
+    @property
+    def statut(self):
+        if self.pk and self.paiements.exists():
+            paye = self.montant_paye
+            return "Payé" if paye >= self.total else ("Partiellement payé" if paye > 0 else "À payer")
+        return self.statut_saisi
+
+    @property
+    def reste(self):
+        p = self.montant_paye
+        return max(self.total - p, 0) if p is not None else None
+
+
+class Facture(models.Model):
+    """Registre des factures clients et fournisseurs (feuille « Factures » de l'Excel).
+    Les factures des réparations (FAC-…) y apparaissent automatiquement, sans être recopiées ici."""
+    TYPES = [("Client", "Client"), ("Fournisseur", "Fournisseur")]
+    numero = models.CharField("N° facture", max_length=60)
+    date_emission = models.DateField("Date émission", default=timezone.localdate)
+    echeance = models.DateField("Échéance", null=True, blank=True)
+    type = models.CharField(max_length=12, choices=TYPES, default="Fournisseur")
+    tiers = models.CharField("Client / fournisseur", max_length=150)
+    reference = models.CharField("N° OR / Réf. achat", max_length=60, blank=True, default="")
+    montant_paye_saisi = montant(verbose_name="Montant payé (Ar)")      # (avant « montant », qui masque la fonction)
+    montant = montant(verbose_name="Montant facture (Ar)")
+    annulee = models.BooleanField("Annulée", default=False)
+    observations = models.TextField(blank=True, default="")
+    achat = models.ForeignKey(Achat, null=True, blank=True, on_delete=models.SET_NULL, related_name="factures")
+
+    class Meta:
+        ordering = ["-date_emission", "-pk"]
+
+    def __str__(self):
+        return self.numero
+
+    @property
+    def montant_paye(self):
+        if self.pk and self.paiements.exists():
+            return sum(p.montant for p in self.paiements.all())
+        return self.montant_paye_saisi or 0
+
+    @property
+    def reste(self):
+        return (self.montant or 0) - self.montant_paye
+
+    @property
+    def statut(self):
+        if self.annulee:
+            return "Annulée"
+        return statut_facture(self.reste, self.montant_paye)
+
+    @property
+    def en_retard(self):
+        return bool(self.echeance and self.echeance < timezone.localdate() and self.reste > 0 and not self.annulee)
+
+
+def statut_facture(reste, paye):
+    """Même règle que l'Excel : Payée si rien à payer, Partiellement payée si un acompte, sinon À payer."""
+    return "Payée" if reste <= 0 else ("Partiellement payée" if paye > 0 else "À payer")
+
+
+class MouvementCaisse(models.Model):
+    """Mouvement d'espèces saisi à la main : solde initial, apport, retrait… (feuille « Caisse » de l'Excel).
+    Les encaissements et dépenses en espèces sont ajoutés automatiquement au journal de caisse."""
+    CATEGORIES = [("Encaissement", "Encaissement"), ("Apport", "Apport"), ("Retrait", "Retrait"), ("Autre", "Autre")]
+    date = models.DateField(default=timezone.localdate)
+    reference = models.CharField("Réf. mouvement", max_length=30, blank=True, default="", db_index=True)
+    libelle = models.CharField("Libellé", max_length=200)
+    categorie = models.CharField("Catégorie", max_length=15, choices=CATEGORIES, default="Apport")
+    entree = montant(verbose_name="Entrée espèces (Ar)")
+    sortie = montant(verbose_name="Sortie espèces (Ar)")
+    piece = models.CharField("Pièce justificative", max_length=80, blank=True, default="")
+    observations = models.TextField(blank=True, default="")
+    par = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["date", "pk"]
+
+    def save(self, *a, **kw):
+        if not self.reference:
+            self.reference = prochain_numero(MouvementCaisse, "reference", "CAI", (self.date or timezone.localdate()).year)
         super().save(*a, **kw)
 
 
@@ -584,6 +814,8 @@ class Parametres(models.Model):
     rib = models.CharField("RIB", max_length=60, blank=True)
     taux_tva = models.DecimalField("TVA (%)", max_digits=5, decimal_places=2, default=0,
                                    help_text="0 = pas de TVA sur les factures (« total net »)")
+    delai_paiement = models.PositiveIntegerField("Délai de paiement des factures clients (jours)", default=0,
+                                                 help_text="0 = payable à réception. Sert à calculer l'échéance.")
     prochain_numero_facture = models.PositiveIntegerField("Prochain numéro de facture", default=1,
                                                           help_text="Ex. : 18 pour continuer après FAC-000017")
     adresse = models.CharField(max_length=250, blank=True)

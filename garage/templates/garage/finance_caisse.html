@@ -1,0 +1,17 @@
+{% extends "garage/base.html" %}{% load carplus %}{% block titre %}Caisse espèces{% endblock %}
+{% block contenu %}
+<div class="entete"><div><h1><span class="pic-titre grand t-turquoise">{% icone "wallet" %}</span> Caisse espèces</h1>
+<div class="muted">Journal de caisse en espèces uniquement. Les encaissements et dépenses en espèces y arrivent tout seuls ; saisissez ici le solde initial, les apports et les retraits.</div></div></div>
+{% include "garage/_finance_periode.html" %}
+<div class="grille g3" style="margin-bottom:12px"><div class="stat turquoise"><div class="v">{{ solde|ar }}</div><div class="l">Solde actuel de la caisse</div></div>
+<div class="stat vert"><div class="v">{{ entrees|ar }}</div><div class="l">Entrées de la période</div></div><div class="stat rouge"><div class="v">{{ sorties|ar }}</div><div class="l">Sorties de la période</div></div></div>
+<div class="grille g2">
+<div class="carte"><div class="table-scroll"><table><tr><th>Date</th><th>Réf.</th><th>Libellé</th><th>Catégorie</th><th class="num">Entrée</th><th class="num">Sortie</th><th class="num">Solde</th></tr>
+{% for l in lignes %}<tr {% if l.lien %}class="lien" data-href="{{ l.lien }}"{% endif %}><td class="small">{{ l.date|date:"d/m/Y" }}</td><td class="small">{{ l.reference }}</td><td>{{ l.libelle }}{% if l.piece %}<div class="small muted">{{ l.piece }}</div>{% endif %}</td><td class="small">{{ l.categorie }}</td>
+<td class="num">{% if l.entree %}{{ l.entree|ar }}{% endif %}</td><td class="num">{% if l.sortie %}{{ l.sortie|ar }}{% endif %}</td><td class="num"><b {% if l.solde < 0 %}style="color:var(--rouge)"{% endif %}>{{ l.solde|ar }}</b></td></tr>
+{% empty %}<tr><td colspan="7" class="muted">Aucun mouvement d'espèces pour cette période.</td></tr>{% endfor %}
+{% if per.periode != "tout" %}<tr><td colspan="6" class="small muted">Report (solde au début de la période)</td><td class="num"><b>{{ report|ar }}</b></td></tr>{% endif %}</table></div></div>
+<div class="carte coul-turquoise no-print"><h2>{% icone "plus" %} Mouvement de caisse</h2>
+{% if vide %}<p class="small"><b>Première utilisation :</b> saisissez d'abord le <b>solde initial</b> (l'argent déjà dans la caisse), catégorie « Apport », libellé « Solde initial ».</p>{% endif %}
+<form method="post" class="formulaire">{% csrf_token %}{{ form.as_p }}<button class="btn prim">Enregistrer</button></form></div>
+</div>{% endblock %}
