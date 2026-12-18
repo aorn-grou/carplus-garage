@@ -2,7 +2,8 @@
 // Chaque appareil envoie ses modifications et reçoit celles des autres. Le serveur donne les numéros officiels.
 const TABLES = new Set(["auth.user", "garage.parametres", "garage.systeme", "garage.typeentretien", "garage.client", "garage.vehicule",
   "garage.changementproprietaire", "garage.ordrereparation", "garage.notevisite", "garage.pointage", "garage.entretien",
-  "garage.ligneordre", "garage.photodegat", "garage.paiement", "garage.depense", "garage.rappel", "garage.contactclient", "garage.journal"]);
+  "garage.ligneordre", "garage.photodegat", "garage.paiement", "garage.depense", "garage.rappel", "garage.contactclient", "garage.journal",
+  "garage.listechoix", "garage.achat", "garage.facture", "garage.mouvementcaisse"]);
 const PAGE = 300;
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -87,6 +88,18 @@ async function numeroter(db, recues) {
   if (factures.length) {   // les paramètres affichent le bon « prochain numéro de facture » sur tous les appareils
     st.push(db.prepare(`UPDATE lignes SET donnees = json_set(donnees, '$.fields.prochain_numero_facture', ${MAXFAC} + 1), seq = ${SEQ}
         WHERE t = 'garage.parametres' AND pk = (SELECT pk FROM lignes WHERE t = 'garage.parametres' ORDER BY pk LIMIT 1)`));
+  }
+  // Références de la gestion financière : REC- / PAY- (paiements reçus / payés), DEP-, ACH-, CAI- … par année, ex. ACH-2026-0007
+  const REFS = [["garage.paiement", (f) => (f.sens === "paye" ? "PAY" : "REC")], ["garage.depense", () => "DEP"],
+    ["garage.achat", () => "ACH"], ["garage.mouvementcaisse", () => "CAI"]];
+  for (const [t, prefixe] of REFS) {
+    for (const l of recues.filter((x) => x.t === t && x.d && x.d.fields && att(x.d.fields.reference))) {
+      st.push(db.prepare(`UPDATE lignes SET donnees = json_set(donnees, '$.fields.reference', (
+          SELECT p || '-' || a || '-' || printf('%04d', COALESCE(MAX(CAST(substr(json_extract(l2.donnees, '$.fields.reference'), 10) AS INTEGER)), 0) + 1)
+          FROM (SELECT ?2 AS p, substr(json_extract(donnees, '$.fields.date'), 1, 4) AS a FROM lignes WHERE t = ?3 AND pk = ?1)
+          LEFT JOIN lignes l2 ON l2.t = ?3 AND json_extract(l2.donnees, '$.fields.reference') LIKE p || '-' || a || '-%')), seq = ${SEQ}
+          WHERE t = ?3 AND pk = ?1 AND json_extract(donnees, '$.fields.reference') LIKE 'ATT-%'`).bind(l.pk, prefixe(l.d.fields), t));
+    }
   }
   if (st.length) await db.batch(st);
 }
