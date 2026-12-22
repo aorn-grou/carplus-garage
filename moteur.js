@@ -1,11 +1,12 @@
 // Moteur : Python + Django + le logiciel CAR SERVICE PLUS, exécutés dans l'appareil (aucun serveur).
 importScripts("pyodide/pyodide.js");
-let py = null, gerer = null;
+let py = null, gerer = null, DEMO = false;
 const progres = (texte, pc, detail) => postMessage({ type: "progres", texte, pc, detail });
 
 const PAQUETS_PYODIDE = ["hashlib", "sqlite3", "pillow", "tzdata"];      // fournis avec Pyodide
 
-async function demarrer() {
+async function demarrer(demo) {
+  DEMO = !!demo;          // démonstration : base en mémoire seulement, jamais enregistrée ni envoyée au serveur
   const t = performance.now(), ms = () => Math.round(performance.now() - t) + " ms";
   progres("Chargement de Python…", 10);
   py = await loadPyodide({ indexURL: "pyodide/" });
@@ -17,8 +18,11 @@ async function demarrer() {
   progres("Chargement du logiciel…", 60, ms());
   py.FS.mkdirTree("/app/donnees");
   py.unpackArchive(await telechargement, "zip", { extractDir: "/" });
-  py.FS.mount(py.FS.filesystems.IDBFS, {}, "/app/donnees");      // données gardées dans l'appareil
-  await new Promise((ok, ko) => py.FS.syncfs(true, (e) => (e ? ko(e) : ok())));
+  if (!DEMO) {
+    py.FS.mount(py.FS.filesystems.IDBFS, {}, "/app/donnees");      // données gardées dans l'appareil
+    await new Promise((ok, ko) => py.FS.syncfs(true, (e) => (e ? ko(e) : ok())));
+  }
+  py.globals.set("_DEMO", DEMO);
   progres("Ouverture de la base de données…", 75, ms());
   console.log("[carplus] temps : fichiers prêts", ms());
   py.runPython(`
@@ -27,6 +31,9 @@ sys.path.insert(0, "/app")
 os.chdir("/app")
 os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings_navigateur"
 os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"   # un seul utilisateur à la fois dans l'appareil
+if _DEMO:
+    os.environ["CARPLUS_DEMO"] = "1"                  # démonstration : réglages à part (pas de synchronisation, cookies à part)
+_RACINE = "/demo" if _DEMO else "/app"
 import time as _t
 _t0 = _t.time()
 import django
@@ -51,7 +58,7 @@ if _settings.SYNCHRO:
 
 def gerer(methode, chemin, requete, entetes, corps, cookies, hote, schema):
     environ = {
-        "REQUEST_METHOD": methode, "SCRIPT_NAME": "/app", "PATH_INFO": chemin, "QUERY_STRING": requete,
+        "REQUEST_METHOD": methode, "SCRIPT_NAME": _RACINE, "PATH_INFO": chemin, "QUERY_STRING": requete,
         "SERVER_NAME": hote.split(":")[0], "SERVER_PORT": (hote.split(":") + ["443" if schema == "https" else "80"])[1], "HTTP_HOST": hote, "SERVER_PROTOCOL": "HTTP/1.1",
         "wsgi.version": (1, 0), "wsgi.url_scheme": schema, "wsgi.input": io.BytesIO(bytes(corps) if corps else b""),
         "wsgi.errors": sys.stderr, "wsgi.multithread": False, "wsgi.multiprocess": False, "wsgi.run_once": False,
@@ -76,6 +83,11 @@ def gerer(methode, chemin, requete, entetes, corps, cookies, hote, schema):
   gerer = py.globals.get("gerer");
   synchro = py.pyimport("garage.synchro");
   console.log("[carplus] temps : Django prêt", ms());
+  if (DEMO) {
+    progres("Prêt", 100, ms());
+    postMessage({ type: "pret", demo: true, synchro: {} });
+    return;                // la démo ne se synchronise jamais
+  }
   await sauver();
   progres("Prêt", 100, ms());
   postMessage({ type: "pret", synchro: JSON.parse(synchro.etat_json()) });
@@ -97,7 +109,7 @@ let minuteurSync = null;
 function synchroniserBientot() { clearTimeout(minuteurSync); minuteurSync = setTimeout(() => synchroniser("modification"), 1200); }
 
 async function synchroniser(raison) {
-  if (!synchro) return;
+  if (!synchro || DEMO) return;
   if (enCours) { relancer = true; return; }
   const e = JSON.parse(synchro.etat_json());
   if (!e.jeton) { annoncer("non_inscrit"); return; }
@@ -164,6 +176,7 @@ async function inscrire(m) {
 
 let sauvegardeEnCours = null;
 function sauver() {   // recopie la base (et les photos) dans le stockage permanent de l'appareil
+  if (DEMO) return Promise.resolve();          // démonstration : rien n'est gardé
   if (sauvegardeEnCours) return sauvegardeEnCours;
   sauvegardeEnCours = new Promise((ok) => py.FS.syncfs(false, () => { sauvegardeEnCours = null; ok(); }));
   return sauvegardeEnCours;
@@ -172,7 +185,7 @@ function sauver() {   // recopie la base (et les photos) dans le stockage perman
 onmessage = async (e) => {
   const m = e.data;
   if (m.type === "demarrer") {
-    try { await demarrer(); } catch (err) { postMessage({ type: "erreur", texte: String(err && err.message || err) }); }
+    try { await demarrer(m.demo); } catch (err) { postMessage({ type: "erreur", texte: String(err && err.message || err) }); }
     return;
   }
   if (m.type === "inscrire") {

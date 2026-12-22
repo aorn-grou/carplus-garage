@@ -18,7 +18,9 @@ html,body{margin:0;height:100%;background:#000;font-family:system-ui,Segoe UI,Ro
 #cfg-code{letter-spacing:2px;text-transform:uppercase;font-weight:700}
 .cfg-carte button{margin-top:14px;width:100%;padding:12px;border-radius:9px;border:0;font:inherit;font-weight:700;font-size:15px;cursor:pointer;background:#2b3240;color:#fff}
 .cfg-carte button.prim{background:#e5202e}.cfg-carte button:disabled{opacity:.6}
-.cfg-carte .aide{font-size:12.5px}.msg{min-height:1.2em;font-size:14px}.msg.err{color:#ff8a8f}
+.cfg-carte .aide{font-size:12.5px}
+.cfg-carte button.demo{margin-top:18px;background:transparent;border:1px solid #3a4250;color:#f1f3f5}.cfg-carte button.demo:hover{border-color:#5b8def}
+.cfg-carte .demo-aide{text-align:center;color:#9aa3ad;margin:6px 0 0}.msg{min-height:1.2em;font-size:14px}.msg.err{color:#ff8a8f}
 #cfg-reessayer{width:auto;margin:6px 0 0;padding:6px 10px}
 </style></head><body>
 <div id="attente"><img src="logo_csp.png" alt="CAR SERVICE PLUS — Garage"><div class="barre"><i id="prog"></i></div><div id="etat">Ouverture…</div><div id="detail" hidden></div></div>
@@ -33,7 +35,9 @@ html,body{margin:0;height:100%;background:#000;font-family:system-ui,Segoe UI,Ro
 <button type="button" id="cfg-rejoindre" class="prim">Rejoindre le garage</button></div>
 <div id="bloc-creer" hidden><p class="aide">Aucun garage n'est encore créé : cet appareil sera le <b>premier appareil du garage</b>. Un code sera créé pour relier les autres appareils.</p>
 <button type="button" id="cfg-creer" class="prim">Créer le garage</button></div>
-<p id="cfg-msg" class="msg" role="status"></p></div></div>
+<p id="cfg-msg" class="msg" role="status"></p>
+<button type="button" id="cfg-demo" class="demo">Essayer la démo (sans compte)</button>
+<p class="aide demo-aide">Données d'exemple, séparées du vrai garage. Rien n'est envoyé sur Internet, tout est effacé en quittant.</p></div></div>
 <iframe id="app" title="CAR SERVICE PLUS"></iframe>
 <script src="coquille.js"></script>
 </body></html>

@@ -1,6 +1,6 @@
 // Service worker : garde l'application dans l'appareil (marche sans Internet)
 // et transmet chaque page du logiciel (/app/...) au moteur qui tourne dans la coquille.
-const VERSION = "1.15-1797595695";
+const VERSION = "1.16-1797938706";
 const CACHE = "carplus-" + VERSION;
 const COQUILLE = ["./", "index.html", "coquille.js", "moteur.js", "manifest.webmanifest", "logo_csp.png", "icone512.png", "logiciel.zip",
   "pyodide/pyodide.js", "pyodide/pyodide.asm.js", "pyodide/pyodide.asm.wasm", "pyodide/python_stdlib.zip", "pyodide/pyodide-lock.json",
@@ -29,18 +29,23 @@ self.addEventListener("activate", (e) => {
     .then(() => self.clients.claim()));
 });
 
-async function coquille() {
+// La fenêtre qui fait tourner le bon moteur : le vrai garage (/app/) ou la démonstration (/demo/, fenêtre « ?demo »).
+// Les deux ne se mélangent jamais, même ouverts en même temps dans deux onglets.
+async function coquille(demo) {
   const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-  return fenetres.find((c) => !new URL(c.url).pathname.includes("/app/"));
+  return fenetres.find((c) => {
+    const u = new URL(c.url);
+    return !u.pathname.includes("/app/") && !u.pathname.includes("/demo/") && u.searchParams.has("demo") === demo;
+  });
 }
 
-async function versLeMoteur(request, base) {
+async function versLeMoteur(request, base, demo) {
   const url = new URL(request.url);
   const chemin = url.pathname.slice(base.length - 1);          // « /app/clients/ » → « /clients/ »
   const corps = ["GET", "HEAD"].includes(request.method) ? null : await request.arrayBuffer();
   const entetes = [];
   request.headers.forEach((v, k) => entetes.push([k, v]));
-  const c = await coquille();
+  const c = await coquille(demo);
   if (!c) return new Response("Ouvrez l'application depuis son icône.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const rep = await new Promise((ok) => {
     const canal = new MessageChannel();
@@ -62,13 +67,15 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== location.origin) return;
   if (url.pathname.includes("/api/")) return;                       // serveur de synchronisation : jamais en cache
   const base = new URL("./", self.registration.scope).pathname;     // ex. « / » ou « /carplus/ »
-  const app = base + "app/";
-  if (url.pathname.startsWith(app + "static/")) {                    // fichiers du design : servis directement
-    const f = base + "static-files/" + url.pathname.slice((app + "static/").length);
+  const app = base + "app/", demo = base + "demo/";
+  const racine = url.pathname.startsWith(demo) ? demo : app;
+  if (url.pathname.startsWith(racine + "static/")) {                 // fichiers du design : servis directement
+    const f = base + "static-files/" + url.pathname.slice((racine + "static/").length);
     e.respondWith(caches.match(f).then((r) => r || fetch(f).then((rep) => { const copie = rep.clone(); caches.open(CACHE).then((c) => c.put(f, copie)); return rep; })));
     return;
   }
-  if (url.pathname.startsWith(app)) { e.respondWith(versLeMoteur(e.request, app)); return; }
+  if (url.pathname.startsWith(app)) { e.respondWith(versLeMoteur(e.request, app, false)); return; }
+  if (url.pathname.startsWith(demo)) { e.respondWith(versLeMoteur(e.request, demo, true)); return; }
   // Un lien du logiciel qui sortirait de /app/ (adresse écrite en dur) : on le remet dans le logiciel
   if (e.request.mode === "navigate" && e.request.destination === "iframe") {
     e.respondWith(Response.redirect(app + url.pathname.slice(base.length) + url.search, 302));
