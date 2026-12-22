@@ -10,7 +10,8 @@ from garage import views as v
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("connexion/", auth_views.LoginView.as_view(template_name="garage/connexion.html"), name="connexion"),
-    path("deconnexion/", auth_views.LogoutView.as_view(), name="deconnexion"),
+    path("deconnexion/", v.deconnexion, name="deconnexion"),
+    path("demo/entrer/", v.demo_entrer, name="demo_entrer"),
     path("premier-demarrage/", v.premier_demarrage, name="premier_demarrage"),
     path("", v.accueil, name="accueil"),
     path("recherche/", v.recherche, name="recherche"),

@@ -1023,3 +1023,32 @@ def excel_page(request):
                "depenses": Depense.objects.count()}
     return render(request, "garage/excel.html", {"exports": [(q, n, i, c, comptes[q]) for q, n, i, c in EXPORTS],
                                                  "rapport": request.session.pop("rapport_classeur", None)})
+
+
+# ---------------------------------------------------------------- Déconnexion et démonstration
+def deconnexion(request):
+    from django.conf import settings
+    from django.contrib.auth import logout
+    from django.contrib.auth.views import LogoutView
+    if getattr(settings, "DEMO", False):
+        if request.method == "POST":
+            logout(request)
+        return render(request, "garage/demo_fin.html")     # sortie de la démo : tout ce qui a été saisi disparaît
+    return LogoutView.as_view()(request)
+
+
+def demo_entrer(request):
+    """Démonstration : on entre directement comme patron, sans mot de passe (n'existe que dans la démo)."""
+    from django.conf import settings
+    from django.contrib.auth import login
+    from django.http import Http404
+    if not getattr(settings, "DEMO", False):
+        raise Http404
+    from django.contrib.auth.models import User
+    u = User.objects.filter(username="demo").first()
+    if u is None:
+        from django.core.management import call_command
+        call_command("donnees_demo", demo=True, verbosity=0)
+        u = User.objects.get(username="demo")
+    login(request, u, backend="django.contrib.auth.backends.ModelBackend")
+    return redirect("accueil")

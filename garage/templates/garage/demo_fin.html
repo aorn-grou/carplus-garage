@@ -1,0 +1,6 @@
+{% load static %}<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fin de la démo · CAR SERVICE PLUS</title><link rel="stylesheet" href="{% static 'garage/style.css' %}"></head>
+<body><div class="connexion"><div class="carte" style="text-align:center">{% include "garage/_logo.html" %}
+<h1 style="font-size:1.2rem">Démo terminée</h1><p class="muted">Toutes les données de la démo ont été effacées.</p>
+<p><a class="btn prim" href="{{ racine_coquille }}" target="_top">Retour au logiciel</a></p></div></div>
+<script>try { window.top.location.replace("{{ racine_coquille }}"); } catch (e) {}</script></body></html>

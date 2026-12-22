@@ -26,6 +26,6 @@ try:
     n = r.run_tests(["garage.tests"])
 finally:
     sys.stderr = old
-buf.getvalue()[-6000:] + "\\nECHECS=" + str(n)
+buf.getvalue()[-3000:] + "\\nECHECS=" + str(n)
 `);
 console.log(out);

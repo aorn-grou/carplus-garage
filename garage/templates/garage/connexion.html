@@ -10,4 +10,9 @@
 <p><label for="id_password">Mot de passe</label><input type="password" name="password" id="id_password" required></p>
 <input type="hidden" name="next" value="{{ next }}">
 <button class="btn prim" style="width:100%;justify-content:center;padding:12px">Se connecter</button>
-</form></div></div>{% include "garage/_installer.html" %}</body></html>
+</form>
+{% if demo %}<a class="btn prim" style="width:100%;justify-content:center;padding:12px;margin-top:10px" href="{% url 'demo_entrer' %}">Entrer dans la démo</a>
+{% elif navigateur %}<div class="ou-demo"><span>ou</span></div>
+<a class="btn" style="width:100%;justify-content:center;padding:12px" href="{{ racine_coquille }}?demo" target="_top">Essayer la démo (sans compte)</a>
+<p class="small muted" style="text-align:center;margin:8px 0 0">Données d'exemple, séparées du vrai garage, effacées en quittant.</p>{% endif %}
+</div></div>{% include "garage/_installer.html" %}</body></html>

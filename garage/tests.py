@@ -808,3 +808,40 @@ class GestionFinanciereTests(Base):
                                                              "montant": "150000", "montant_paye_saisi": ""})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(ANCIENNES_CATEGORIES["divers"], "Autres")
+
+
+class DemoTests(TestCase):
+    """Démonstration (application en ligne) : entrée sans mot de passe, données d'exemple, sortie qui ne laisse rien."""
+    def setUp(self):
+        from django.core.management import call_command
+        call_command("initialiser", verbosity=0)
+
+    @override_settings(DEMO=False, NAVIGATEUR=False)
+    def test_demo_inaccessible_dans_le_vrai_logiciel(self):
+        self.assertEqual(self.client.get("/demo/entrer/").status_code, 404)
+        self.assertNotIn("Essayer la démo", self.client.get("/connexion/").content.decode())
+
+    def test_entree_donnees_et_sortie(self):
+        from django.test import override_settings
+        with override_settings(DEMO=True, NAVIGATEUR=True, SYNCHRO=False):
+            r = self.client.get("/demo/entrer/")
+            self.assertEqual(r.status_code, 302)
+            page = self.client.get("/").content.decode()
+            self.assertIn("MODE DÉMO", page)
+            self.assertIn("Quitter la démo", page)
+            for url in ("/finance/", "/finance/achats/", "/finance/caisse/", "/clients/", "/excel/"):
+                self.assertEqual(self.client.get(url).status_code, 200, url)
+            r = self.client.post("/deconnexion/")
+            self.assertIn("window.top.location.replace", r.content.decode())
+            self.assertEqual(self.client.get("/").status_code, 302)
+        with override_settings(NAVIGATEUR=True):
+            self.assertIn("Essayer la démo", self.client.get("/connexion/").content.decode())
+
+
+class FormatDateTests(TestCase):
+    def test_champ_date_au_format_annee_mois_jour(self):
+        import re
+        from django.utils import timezone
+        from .finance import MouvementForm
+        html = str(MouvementForm(initial={"date": timezone.localdate()})["date"])
+        self.assertRegex(html, r'value="\d{4}-\d{2}-\d{2}"')

@@ -2,7 +2,7 @@ from django.conf import settings
 from django.shortcuts import redirect
 from django.urls import get_script_prefix
 
-LIBRES = ("/connexion/", "/static/", "/premier-demarrage/")
+LIBRES = ("/connexion/", "/static/", "/premier-demarrage/", "/demo/")
 
 
 class ConnexionObligatoire:

@@ -6,13 +6,20 @@ from django.contrib.auth.models import Group, User
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from garage.models import Client, Depense, Entretien, LigneOrdre, OrdreReparation, Paiement, Rappel, Systeme, Vehicule
+from garage.models import (Achat, Client, Depense, Entretien, Facture, LigneOrdre, MouvementCaisse, OrdreReparation, Paiement,
+                           Rappel, Systeme, Vehicule)
 
 
 class Command(BaseCommand):
     help = "Ajoute des données d'exemple."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--demo", action="store_true", help="Démonstration : ajoute le compte patron « demo ».")
+
     def handle(self, *a, **kw):
+        if kw.get("demo"):
+            patron, _ = User.objects.get_or_create(username="demo", defaults={"first_name": "Démo", "last_name": "(patron)", "is_superuser": True})
+            patron.set_unusable_password(); patron.save(); patron.groups.add(Group.objects.get(name="Patron"))
         meca, _ = User.objects.get_or_create(username="rivo", defaults={"first_name": "Rivo"})
         meca.set_password("garage123"); meca.save(); meca.groups.add(Group.objects.get(name="Mécanicien"))
         caisse, _ = User.objects.get_or_create(username="caisse", defaults={"first_name": "Fara"})
@@ -53,7 +60,7 @@ class Command(BaseCommand):
         o1.save()
         LigneOrdre.objects.create(ordre=o1, designation="Cardan avant gauche", prix_unitaire=450000)
         LigneOrdre.objects.create(ordre=o1, type="mo", designation="Dépose / pose cardan", quantite=2, prix_unitaire=40000)
-        Depense.objects.create(montant=380000, categorie="pieces", motif="Cardan avant gauche Hilux", fournisseur="Pièces Auto Analakely",
+        Depense.objects.create(montant=380000, categorie="Achat de pièces", motif="Cardan avant gauche Hilux", fournisseur="Pièces Auto Analakely",
                                avec_facture=False, ordre=o1)
         o2 = OrdreReparation.objects.create(vehicule=v3, client=s, kilometrage=98000, probleme="Vidange + filtres",
                                             statut="livre", date_reception=now - dt.timedelta(days=12), date_livraison=now - dt.timedelta(days=11))
@@ -66,8 +73,32 @@ class Command(BaseCommand):
             d = now - dt.timedelta(days=random.randint(0, 120), hours=random.randint(0, 8))
             Paiement.objects.create(montant=random.choice([50000, 120000, 250000, 480000]), libelle="Réparation (exemple)", date=d)
             Depense.objects.create(montant=random.choice([10000, 25000, 60000, 150000]), motif="Dépense (exemple)",
-                                   categorie=random.choice(["carburant", "consommables", "transport", "divers"]),
+                                   categorie=random.choice(["Carburant", "Consommables / huile", "Transport", "Autres"]),
                                    avec_facture=False, date=d)
+        # Gestion financière : caisse, achats, recettes, facture fournisseur
+        aujourd = timezone.localdate()
+        MouvementCaisse.objects.create(date=aujourd - dt.timedelta(days=125), libelle="Solde initial", categorie="Apport", entree=1500000)
+        MouvementCaisse.objects.create(date=aujourd - dt.timedelta(days=6), libelle="Retrait du patron", categorie="Retrait", sortie=200000)
+        for jours, fournisseur, piece, q, pu, mode, statut in [
+                (20, "Auto Pièces Tana", "Filtre à huile", 6, 12000, "especes", "Payé"),
+                (14, "Pneus Ambatobe", "Pneu 195/65 R15", 4, 180000, "mobile", "Partiellement payé"),
+                (9, "Pièces Auto Analakely", "Plaquettes de frein avant", 2, 65000, "especes", "Payé"),
+                (3, "Huiles et Lubrifiants", "Huile moteur 15W40 (bidon 5 L)", 5, 95000, "virement", "À payer")]:
+            achat = Achat.objects.create(date=aujourd - dt.timedelta(days=jours), fournisseur=fournisseur, designation=piece,
+                                         quantite=q, prix_unitaire=pu, mode=mode, statut_saisi=statut, numero_facture=f"F-{1000 + jours}")
+            paye = achat.total if statut == "Payé" else (300000 if statut == "Partiellement payé" else 0)
+            if paye:
+                Paiement.objects.create(sens="paye", montant=paye, mode=mode, achat=achat, tiers=fournisseur,
+                                        libelle=f"Paiement achat {achat.reference} — {piece}",
+                                        date=now - dt.timedelta(days=jours))
+        for jours, client_nom, quoi, cat, mode, montant in [
+                (2, "Rabe Hery", "Vente plaquettes de frein", "Vente pièces", "especes", 85000),
+                (5, "Randria Paul", "Diagnostic moteur", "Diagnostic", "mobile", 30000),
+                (8, "Rakoto Jean", "Entretien 10 000 km", "Entretien périodique", "especes", 120000)]:
+            Paiement.objects.create(sens="recu", montant=montant, mode=mode, tiers=client_nom, libelle=quoi, categorie=cat,
+                                    date=now - dt.timedelta(days=jours))
+        Facture.objects.create(type="Fournisseur", numero="LUB-125", tiers="Huiles et Lubrifiants", montant=475000,
+                               date_emission=aujourd - dt.timedelta(days=20), echeance=aujourd - dt.timedelta(days=2))
         Rappel.objects.create(client=r, vehicule=v1, motif="Votre prochain entretien est à prévoir", date_prevue=timezone.localdate())
         Rappel.objects.create(client=s, vehicule=v4, motif="Contrôle des freins recommandé", date_prevue=timezone.localdate() - dt.timedelta(days=3))
         self.stdout.write(self.style.SUCCESS("Données d'exemple ajoutées (utilisateurs : rivo / caisse, mot de passe garage123)."))

@@ -4,6 +4,9 @@
   // Jamais la coquille dans le cadre du logiciel : on renvoie le cadre vers le logiciel
   if (window.top !== window) { location.replace(new URL("app" + location.pathname + location.search, location.origin)); return; }
   const $ = (id) => document.getElementById(id);
+  // Démonstration (adresse « ?demo ») : base d'exemple à part, en mémoire, effacée en quittant ; rien n'est envoyé au serveur
+  const DEMO = new URLSearchParams(location.search).has("demo");
+  if (DEMO) document.title = "CAR SERVICE PLUS — Démo";
   const SIMPLE = (t) => (/^(Téléchargement|Le logiciel n|Navigateur|Erreur)/.test(t) ? t : "Ouverture…");
   const etat = (t, pc, d) => {
     $("etat").textContent = SIMPLE(t); if (pc != null) $("prog").style.width = pc + "%";
@@ -86,6 +89,7 @@
       etat("Prêt", 100, `Démarré en ${((performance.now() - t0) / 1000).toFixed(1)} s`);
       console.log("[carplus] moteur prêt en", ((performance.now() - t0) / 1000).toFixed(1), "s");
       attente.forEach((f) => f()); attente = [];
+      if (DEMO) { ouvrirLogiciel("demo/demo/entrer/"); return; }
       if (!m.synchro || !m.synchro.jeton) { configurerAppareil(); return; }   // appareil pas encore relié au garage
       ouvrirLogiciel();
     } else if (m.type === "synchro") {
@@ -105,9 +109,9 @@
     }
   };
 
-  function ouvrirLogiciel() {
+  function ouvrirLogiciel(chemin) {
     $("config").hidden = true;
-    $("app").src = "app/";
+    $("app").src = chemin || "app/";
     $("app").addEventListener("load", () => {
         $("app").style.display = "block"; $("attente").classList.add("fini");
         setTimeout(() => { $("attente").style.display = "none"; }, 260);
@@ -130,6 +134,7 @@
     $("bloc-rejoindre").hidden = garageExiste === false;
     $("cfg-zone-code").hidden = ouvert;                  // période de test : pas de code à taper
     $("cfg-reessayer").onclick = () => configurerAppareil();
+    $("cfg-demo").onclick = () => { location.href = "./?demo"; };
     const nomAppareil = () => ($("cfg-nom").value.trim() || (/Android|iPhone|iPad/.test(navigator.userAgent) ? "Tablette / téléphone" : "Ordinateur"));
     const envoyer = (mode) => new Promise((ok) => {
       const id = ++n; rappels["i" + id] = ok;
@@ -195,8 +200,8 @@
       if (!navigator.serviceWorker.controller) { location.reload(); return; }
     }
     // Les données du garage ne doivent jamais être effacées par le navigateur, même si l'appareil manque de place
-    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then((ok) => console.log("[carplus] stockage permanent :", ok)); } catch (e) {}
-    moteur.postMessage({ type: "demarrer" });
+    if (!DEMO) try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then((ok) => console.log("[carplus] stockage permanent :", ok)); } catch (e) {}
+    moteur.postMessage({ type: "demarrer", demo: DEMO });
   }
   demarrer().catch((err) => etat("Erreur au démarrage", 0, String(err)));
 })();

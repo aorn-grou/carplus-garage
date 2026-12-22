@@ -343,3 +343,10 @@ h1{display:flex;align-items:center;gap:12px}
 .voyant-sync.hors_ligne i{background:#9aa3b2}.voyant-sync.alerte{border-color:#e5202e;color:#e5202e}.voyant-sync.alerte i{background:#e5202e}
 @keyframes pulse{50%{opacity:.35}}
 @media (max-width:900px){.voyant-sync span{display:none}}
+
+/* Démonstration */
+.bandeau-demo{display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;padding:10px 14px;border-radius:10px;
+  background:color-mix(in srgb,var(--t-orange,#f59e0b) 16%,transparent);border:1px solid color-mix(in srgb,var(--t-orange,#f59e0b) 55%,transparent);font-size:.92rem}
+.bandeau-demo svg{width:18px;height:18px;flex:none;margin-top:2px}
+.ou-demo{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--muted,#6b7280);font-size:.85rem}
+.ou-demo::before,.ou-demo::after{content:"";flex:1;height:1px;background:currentColor;opacity:.35}

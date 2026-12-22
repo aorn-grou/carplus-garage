@@ -66,10 +66,11 @@
           <button type="button" data-theme-choix="clair" title="Thème clair" aria-label="Thème clair">{% icone "sun" %}</button>
           <button type="button" data-theme-choix="auto" title="Comme l'appareil" aria-label="Thème automatique">{% icone "monitor" %}</button>
           <button type="button" data-theme-choix="sombre" title="Mode sombre" aria-label="Mode sombre">{% icone "moon" %}</button></div>
-        <form method="post" action="{% url 'deconnexion' %}" style="margin:0">{% csrf_token %}<button class="btn petit" aria-label="Se déconnecter">{% icone "log-out" %} Quitter</button></form>
+        <form method="post" action="{% url 'deconnexion' %}" style="margin:0">{% csrf_token %}<button class="btn petit" aria-label="{% if demo %}Quitter la démo et tout effacer{% else %}Se déconnecter{% endif %}">{% icone "log-out" %} {% if demo %}Quitter la démo{% else %}Quitter{% endif %}</button></form>
       </div>
     </header>
     <main class="contenu" id="contenu" tabindex="-1">
+      {% if demo %}<div class="bandeau-demo" role="note">{% icone "triangle-alert" %}<span><b>MODE DÉMO</b> — données d'exemple, gardées seulement sur cet écran : rien n'est envoyé au garage. Tout est effacé quand vous cliquez sur « Quitter la démo ».</span></div>{% endif %}
       {% if request.resolver_match.url_name != "accueil" %}<div class="barre-retour no-print">
         <a class="btn petit retour" href="{% url 'accueil' %}" onclick="if(document.referrer && document.referrer.indexOf(location.host) !== -1 && history.length > 1){history.back();return false;}" aria-label="Revenir à la page précédente">{% icone "arrow-left" %} Retour</a>
       </div>{% endif %}
