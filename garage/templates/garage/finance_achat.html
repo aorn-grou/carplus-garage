@@ -20,7 +20,7 @@
 <div class="grille g2"><div class="champ"><label for="p-m">Montant (Ar)</label><input id="p-m" name="montant" type="number" min="1" value="{{ achat.reste|default_if_none:''|floatformat:0 }}" required></div>
 <div class="champ"><label for="p-d">Date</label><input id="p-d" name="date" type="date" value="{{ aujourdhui|date:'Y-m-d' }}"></div></div>
 <div class="grille g2"><div class="champ"><label for="p-mode">Mode</label><select id="p-mode" name="mode">{% for c, n in modes %}<option value="{{ c }}" {% if c == achat.mode %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
-<div class="champ"><label for="p-r">N° transaction / reçu</label><input id="p-r" name="reference"></div></div>
+<div class="champ"><label for="p-r">N° transaction / reçu</label><input id="p-r" type="text" name="reference" maxlength="80"></div></div>
 <button class="btn vert">Enregistrer le paiement</button></form></div>{% endif %}
 <div class="carte"><h2>Paiements de cet achat</h2><table>{% for p in achat.paiements.all %}<tr><td class="small">{{ p.date|date:"d/m/Y" }} · {{ p.reference }}</td><td class="small">{{ p.get_mode_display }}</td><td class="num">{{ p.montant|ar }}</td></tr>{% empty %}<tr><td class="muted">Aucun paiement enregistré.</td></tr>{% endfor %}</table></div>
 </div>{% endif %}

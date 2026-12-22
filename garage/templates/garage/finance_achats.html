@@ -5,8 +5,8 @@
 <div><a class="btn prim" href="{% url 'finance_achat_nouveau' %}">{% icone "plus" %} Nouvel achat</a></div></div>
 {% with extra="q="|add:q|add:"&statut="|add:statut %}{% include "garage/_finance_periode.html" %}{% endwith %}
 <form class="no-print" style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap"><input type="hidden" name="periode" value="{{ per.periode }}">
-<input name="q" value="{{ q }}" placeholder="Fournisseur, pièce, n° de facture…" style="max-width:300px">
-<select name="statut" onchange="this.form.submit()"><option value="">Tous les statuts</option>{% for s in statuts %}<option {% if s == statut %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+<input type="text" name="q" value="{{ q }}" placeholder="Fournisseur, pièce, n° de facture…" style="max-width:300px" aria-label="Rechercher un achat">
+<select name="statut" onchange="this.form.submit()" style="max-width:240px" aria-label="Filtrer par statut"><option value="">Tous les statuts</option>{% for s in statuts %}<option {% if s == statut %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
 <button class="btn petit">{% icone "search" %} Chercher</button></form>
 <div class="grille g2" style="margin-bottom:12px"><div class="stat orange"><div class="v">{{ total|ar }}</div><div class="l">Total des achats affichés</div></div>
 <div class="stat rouge"><div class="v">{{ reste|ar }}</div><div class="l">Reste à payer aux fournisseurs</div></div></div>
